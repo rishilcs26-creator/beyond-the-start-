@@ -154,8 +154,8 @@ const areaLabel=document.getElementById('areaLabel');
 const portals=[]; const activityObjects=[]; const roomGroups=[];
 function makeRoom(name,cx,cz,accent=0x75c8cf){
   const group=new THREE.Group(); group.position.set(cx,0,cz); scene.add(group); roomGroups.push(group);
-  const floor=new THREE.Mesh(new THREE.BoxGeometry(18,.25,20),mat(0x655f5c,.9));floor.position.set(0,-.15,0);floor.receiveShadow=true;group.add(floor);
-  const wall=mat(0x536b72,.82), trim=mat(0xd3a879,.4,.35), dark=mat(0x263e50,.55,.25);
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(18,.25,20),mat(0x9b9287,.86,.08));floor.position.set(0,-.15,0);floor.receiveShadow=true;group.add(floor);
+  const wall=mat(0xc9c2b7,.82,.06), trim=mat(0xc49a6c,.38,.3), dark=mat(0x253348,.58,.24);
   for(const [x,z,w,d] of [[0,-10,18,.35],[0,10,18,.35],[-9,0,.35,20],[9,0,.35,20]]){let m=new THREE.Mesh(new THREE.BoxGeometry(w,5.8,d),wall);m.position.set(x,2.75,z);m.receiveShadow=true;group.add(m)}
   let ceiling=new THREE.Mesh(new THREE.BoxGeometry(18,.2,20),dark);ceiling.position.y=5.7;group.add(ceiling);
   for(let x of [-5,0,5]){let lamp=new THREE.Mesh(new THREE.BoxGeometry(2,.08,.5),new THREE.MeshBasicMaterial({color:accent}));lamp.position.set(x,5.48,-3);group.add(lamp);let light=new THREE.PointLight(accent,22,14);light.position.set(x,4.9,-3);group.add(light);animatedLights.push({light,base:22,phase:Math.random()*6.28})}
@@ -212,7 +212,7 @@ prop(observatory,new THREE.CylinderGeometry(.12,.16,.65,12),obsTrim,0,.28,3.1);
 for(let x of [-9.4,9.4]){prop(observatory,new THREE.CylinderGeometry(.72,.85,.65,16),mat(0x8d715d,.95),x,.25,7);for(let i=0;i<5;i++){const leaf=prop(observatory,new THREE.SphereGeometry(.3,10,8),mat(0x547d62,.96),x+Math.cos(i*1.25)*.35,1.05,7+Math.sin(i*1.25)*.35);leaf.scale.set(.7,1.8,.65)}}
 const obsConsole=interactProp(observatory,new THREE.BoxGeometry(2.4,1.15,.7),mat(0x566d78,.45,.25),0,.72,-2.6,'planetScan','Use the observation deck planetary scanner');
 prop(observatory,new THREE.BoxGeometry(2.1,.06,.05),new THREE.MeshBasicMaterial({color:0x8fe6ef}),0,1.34,-7.55);
-const observatoryPlanet=new THREE.Mesh(new THREE.SphereGeometry(14,64,48),new THREE.MeshStandardMaterial({map:makePlanetTexture(['#153e72','#176f9a','#36a9b2','#8bc4b0','#d6c28e'],41),roughness:.96,metalness:0}));
+const observatoryPlanet=new THREE.Mesh(new THREE.SphereGeometry(14,64,48),new THREE.MeshStandardMaterial({map:makePlanetTexture(['#352b68','#744c91','#d06d88','#39a6a8','#d5b36f'],41),roughness:.96,metalness:0}));
 observatoryPlanet.position.set(2,4.4,-158);scene.add(observatoryPlanet);
 const observatoryClouds=new THREE.Mesh(new THREE.SphereGeometry(14.12,48,32),new THREE.MeshStandardMaterial({map:makeCloudTexture(53),roughness:1,transparent:true,opacity:.56,depthWrite:false}));
 observatoryClouds.position.copy(observatoryPlanet.position);scene.add(observatoryClouds);
