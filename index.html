@@ -962,7 +962,7 @@ function setFieldWaypoint(id){
 }
 function clearFieldWaypoint(){activeFieldWaypoint=null;delete planetData.fieldWaypoint;document.getElementById('fieldWaypointHud').style.display='none';updateUI();toast('FIELD WAYPOINT CLEARED')}
 function updateFieldWaypointHud(elapsed){
- if(!activeFieldWaypoint||currentArea!=='PLANET SURFACE'){document.getElementById('fieldWaypointHud').style.display='none';return}
+ if(!activeFieldWaypoint||currentArea!=='PLANET SURFACE'||activeFieldWaypoint.worldIndex!==Number(planetData.currentWorldIndex)){document.getElementById('fieldWaypointHud').style.display='none';return}
  if(elapsed-lastWaypointHudUpdate<.22)return;lastWaypointHudUpdate=elapsed;
  const dx=activeFieldWaypoint.x-playerAvatar.position.x,dz=activeFieldWaypoint.z-playerAvatar.position.z,distance=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),relative=angle-playerAvatar.rotation.y;
  const arrow=document.getElementById('fieldWaypointArrow'),name=document.getElementById('fieldWaypointName'),meters=document.getElementById('fieldWaypointDistance');
