@@ -549,7 +549,7 @@ for(let i=0;i<3;i++){
  for(const side of [-1,1]){prop(creature,new THREE.SphereGeometry(.045,10,8),glow,side*.105,.57,.49);const fin=prop(creature,new THREE.ConeGeometry(.12,.34,8),shell,side*.29,.42,-.04);fin.rotation.z=side*.9}
  const tail=prop(creature,new THREE.ConeGeometry(.13,.58,8),shell,0,.42,-.43);tail.rotation.x=Math.PI/2;
  const px=surfaceCenter.x+(-1+i)*8,pz=surfaceCenter.z-17-i*3;creature.position.set(px,0,pz);planetSurface.add(creature);
- wildlifeActors.push({group:creature,body,head,tail,bodyBaseY:.42,tailBaseRotationX:Math.PI/2,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:[.24,.68,.46][i],curiosity:[.82,.52,.7][i],grazeBias:[.72,.28,.56][i],restBias:[.66,.22,.43][i],pollinationAffinity:[.82,.48,.68][i],scanAmplitude:[.12,.055,.085][i],scanPhase:i*2.73,state:'wander',stateUntil:0,rare:false,groupId:'landing-fauna',groupAlarmUntil:0,groupThreatX:0,groupThreatZ:0,lastGroupSignalAt:-99});
+ wildlifeActors.push({group:creature,body,head,tail,bodyBaseY:.42,tailBaseRotationX:Math.PI/2,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:[.24,.68,.46][i],curiosity:[.82,.52,.7][i],grazeBias:[.72,.28,.56][i],restBias:[.66,.22,.43][i],pollinationAffinity:[.82,.48,.68][i],foragePreference:[[.92,.35,.55,.28],[.3,.88,.42,.7],[.52,.4,.92,.48]][i],shelterAffinity:[.82,.42,.64][i],habitatCheckAt:0,predatorThreatUntil:0,scanAmplitude:[.12,.055,.085][i],scanPhase:i*2.73,state:'wander',stateUntil:0,rare:false,groupId:'landing-fauna',groupAlarmUntil:0,groupThreatX:0,groupThreatZ:0,lastGroupSignalAt:-99});
 }
 // Rare beacon-sensitive native glider: dormant and concealed until the survey beacon is activated.
 const rareGlider=new THREE.Group(),rareShell=mat(0x5c9fc0,.32,.35),rareGlow=new THREE.MeshBasicMaterial({color:0xb5fff0});
@@ -559,6 +559,12 @@ const rareWings=[];
 for(const side of [-1,1]){const wing=prop(rareGlider,new THREE.SphereGeometry(.34,14,10),rareShell,side*.34,.82,-.03,[1.35,.12,.7]);wing.rotation.z=side*.22;rareWings.push(wing);const feeler=prop(rareGlider,new THREE.ConeGeometry(.045,.42,8),rareShell,side*.13,1.08,.18);feeler.rotation.z=side*-.4}
 rareGlider.position.set(surfaceCenter.x+13,1.2,surfaceCenter.z-40);rareGlider.visible=false;planetSurface.add(rareGlider);
 wildlifeActors.push({group:rareGlider,body:rareBody,head:rareCore,tail:rareWings[0],wings:rareWings,homeX:surfaceCenter.x+13,homeZ:surfaceCenter.z-40,phase:5.7,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:.82,curiosity:.96,state:'rest',stateUntil:0,rare:true,groupId:null,groupAlarmUntil:0,groupThreatX:0,groupThreatZ:0,lastGroupSignalAt:-99});
+// BULK 73 • A distant, non-combat aerial hunter creates natural vigilance and group escape behaviour.
+const skyHunter=new THREE.Group(),hunterShell=new THREE.MeshStandardMaterial({color:0x263b52,roughness:.78,metalness:.08}),hunterMembrane=new THREE.MeshStandardMaterial({color:0x587b86,roughness:.88,side:THREE.DoubleSide});
+const hunterBody=new THREE.Mesh(new THREE.SphereGeometry(.34,12,9),hunterShell);hunterBody.scale.set(1.8,.42,.68);hunterBody.position.y=7.8;skyHunter.add(hunterBody);
+const hunterHead=new THREE.Mesh(new THREE.ConeGeometry(.16,.58,8),hunterShell);hunterHead.rotation.x=Math.PI/2;hunterHead.position.set(0,7.8,.52);skyHunter.add(hunterHead);
+const hunterWings=[];for(const side of [-1,1]){const wing=new THREE.Mesh(new THREE.SphereGeometry(.62,10,8),hunterMembrane);wing.scale.set(1.55,.08,.48);wing.position.set(side*.78,7.83,-.08);wing.rotation.z=side*.12;skyHunter.add(wing);hunterWings.push(wing)}
+skyHunter.visible=false;planetSurface.add(skyHunter);
 // BUILD 29 • Ecological trail: a small set of ground-hugging impressions leads to a scanable clue.
 const ecologyTrace=new THREE.Group();ecologyTrace.position.set(surfaceCenter.x-14,0,surfaceCenter.z-15);planetSurface.add(ecologyTrace);
 const traceMat=new THREE.MeshStandardMaterial({color:0x536b70,roughness:.96,transparent:true,opacity:.68});
@@ -947,6 +953,8 @@ for(let i=0;i<windFoliage.length;i++){const leaf=windFoliage[i],phase=elapsed*.7
 // all reactions remain local, lightweight and smoothly damped.
 // BUILD 43 • Slow concentric ripples animate without allocating per frame.
 for(let i=0;i<oasisRings.length;i++){const ring=oasisRings[i],pulse=(elapsed*.22+i*.31)%1;ring.scale.setScalar(.72+pulse*.75);ring.material.opacity=(1-pulse)*.28}
+// A slow, distant patrol path keeps the hunter atmospheric rather than an encounter or combat target.
+const hunterPhase=elapsed*.105;skyHunter.visible=planetWind&&!stormActive;skyHunter.position.set(surfaceCenter.x+Math.sin(hunterPhase)*19,0,surfaceCenter.z-25+Math.cos(hunterPhase*.72)*12);skyHunter.rotation.y=Math.atan2(Math.cos(hunterPhase)*19,-Math.sin(hunterPhase*.72)*8.6);skyHunter.position.y=6.8+Math.sin(elapsed*.72)*.55;for(let i=0;i<hunterWings.length;i++)hunterWings[i].rotation.z=(i===0?-.12:.12)+Math.sin(elapsed*4.2+i*Math.PI)*.22;
 for(const animal of wildlifeActors){
  if(animal.rare&&!planetData.beaconActive)continue;
  let nearest={actor:playerAvatar,dx:animal.group.position.x-playerAvatar.position.x,dz:animal.group.position.z-playerAvatar.position.z,dist:Infinity};
@@ -967,6 +975,11 @@ for(const animal of wildlifeActors){
  const alert=dist<fearRadius+3.2&&dist>=fearRadius;
  const enteringFlee=dist<fearRadius&&animal.state!=='flee';
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee'}
+ // Wildlife remembers the hunter's passing and flees away from its actual position.
+ const hunterDistance=animal.rare||!skyHunter.visible?99:Math.hypot(animal.group.position.x-skyHunter.position.x,animal.group.position.z-skyHunter.position.z);
+ if(hunterDistance<8.2){animal.predatorThreatUntil=elapsed+2.8;animal.fleeUntil=Math.max(animal.fleeUntil,elapsed+1.7);animal.memoryThreatUntil=Math.max(animal.memoryThreatUntil,elapsed+7+(1-(animal.boldness||.5))*4);animal.state='flee';animal.stateUntil=animal.fleeUntil;
+  if(!animal.rare&&animal.groupId&&elapsed-(animal.lastPredatorSignalAt||-99)>4){animal.lastPredatorSignalAt=elapsed;animal.groupThreatX=skyHunter.position.x;animal.groupThreatZ=skyHunter.position.z;animal.groupAlarmUntil=elapsed+3.5;for(const peer of wildlifeActors){if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<15){peer.predatorThreatUntil=Math.max(peer.predatorThreatUntil||0,elapsed+2.1);peer.fleeUntil=Math.max(peer.fleeUntil||0,elapsed+1.4);peer.memoryThreatUntil=Math.max(peer.memoryThreatUntil||0,elapsed+6);peer.groupThreatX=skyHunter.position.x;peer.groupThreatZ=skyHunter.position.z;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+3);peer.state='flee'}}}
+ }
  // BUILD 63 • A threat is shared once across the small native-fauna group.
  // A short signal cooldown prevents repeated alarm cascades while the captain remains nearby.
  if(enteringFlee&&!animal.rare&&animal.groupId&&elapsed-(animal.lastGroupSignalAt||-99)>3.5){
@@ -1000,6 +1013,7 @@ for(const animal of wildlifeActors){
  }
  const socialActive=(animal.socialUntil||0)>elapsed&&socialPeer&&socialDistance<3.4;
  if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
+  const shelterWindow=stormActive&&!animal.rare&&dist>fearRadius+2;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
   // Personality-weighted routine: grazing, resting and roaming are not synchronized across the group.
   const grazeWeight=animal.grazeBias||.5,restWeight=animal.restBias||.35,wanderWeight=Math.max(.18,1.05-grazeWeight*.48-restWeight*.52);
@@ -1008,7 +1022,7 @@ for(const animal of wildlifeActors){
   const routineState=routineRoll<restWeight?'rest':routineRoll<restWeight+grazeWeight?'graze':'wander';
   // Curious, bolder creatures occasionally inspect a calm visitor; shy ones keep their distance.
   const inspectWindow=!stormActive&&dist>fearRadius+1.35&&dist<10.5&&(animal.curiosity||0)>.62&&(animal.boldness||0)>.42&&elapsed-(animal.lastInspectAt||-99)>18+animal.phase*2;
-  animal.state=drinkWindow?'drink':inspectWindow?'inspect':socialActive?'social':routineState;
+  animal.state=shelterWindow?'shelter':drinkWindow?'drink':inspectWindow?'inspect':socialActive?'social':routineState;
   animal.stateUntil=elapsed+(drinkWindow?3.2:inspectWindow?2.8:socialActive?1.65:routineState==='rest'?3.8+(animal.phase%1)*2.8:routineState==='graze'?3.1+(animal.phase%1)*2.2:2.2+(animal.phase%1)*2.4);
   if(inspectWindow)animal.lastInspectAt=elapsed;
  }
@@ -1020,12 +1034,13 @@ for(const animal of wildlifeActors){
   tx=tx*.78+cx*.22;tz=tz*.78+cz*.22;
  }
  if(animal.state==='social'&&socialPeer){tx=animal.group.position.x;tz=animal.group.position.z}
- if(animal.state==='graze'&&elapsed>=animal.fleeUntil){let forage=null,forageDistance=10;for(const plant of alienPlants){const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z);if(plant.vitality>.28&&pd<forageDistance){forage=plant;forageDistance=pd}}if(forage){animal.grazingPlant=alienPlants.indexOf(forage);const angle=animal.phase*.7;tx=forage.group.position.x+Math.cos(angle)*.9;tz=forage.group.position.z+Math.sin(angle)*.9}else{animal.grazingPlant=-1;tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}}
+ if(animal.state==='graze'&&elapsed>=animal.fleeUntil){let forage=null,forageScore=Infinity;const preference=animal.foragePreference||[.5,.5,.5,.5];for(const plant of alienPlants){const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z),taste=preference[plant.species]||.35;if(plant.vitality>.28&&pd<14){const score=pd+(1-taste)*5+(1-plant.vitality)*2;if(score<forageScore){forage=plant;forageScore=score}}}if(forage){animal.grazingPlant=alienPlants.indexOf(forage);const angle=animal.phase*.7;tx=forage.group.position.x+Math.cos(angle)*.9;tz=forage.group.position.z+Math.sin(angle)*.9;if(elapsed>=animal.habitatCheckAt){animal.habitatCheckAt=elapsed+14;animal.homeX=THREE.MathUtils.lerp(animal.homeX,forage.group.position.x,.16);animal.homeZ=THREE.MathUtils.lerp(animal.homeZ,forage.group.position.z,.16)}}else{animal.grazingPlant=-1;tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}}
+ if(animal.state==='shelter'&&stormActive){let shelter=null,shelterScore=Infinity;for(const plant of alienPlants){const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z),cover=plant.leafSpread||1,score=pd+(1-cover)*5;if(pd<13&&score<shelterScore){shelter=plant;shelterScore=score}}if(shelter){const windAngle=Math.atan2(animal.group.position.x-shelter.group.position.x,animal.group.position.z-shelter.group.position.z);tx=shelter.group.position.x+Math.sin(windAngle)*.8;tz=shelter.group.position.z+Math.cos(windAngle)*.8}else{tx=animal.homeX;tz=animal.homeZ}}
  if(animal.state==='drink'&&elapsed>=animal.fleeUntil){tx=oasisX+Math.sin(animal.phase)*1.7;tz=oasisZ+Math.cos(animal.phase)*1.7}
  if(animal.state==='inspect'&&elapsed>=animal.fleeUntil&&dist>fearRadius+1.2){const approach=Math.min(.9,Math.max(0,dist-(fearRadius+1.2)));tx=animal.group.position.x-dx/(dist||1)*approach;tz=animal.group.position.z-dz/(dist||1)*approach}
- if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}
+ if(elapsed<animal.fleeUntil&&dist>.001){if((animal.predatorThreatUntil||0)>elapsed&&skyHunter.visible){const hx=animal.group.position.x-skyHunter.position.x,hz=animal.group.position.z-skyHunter.position.z,hd=Math.hypot(hx,hz)||1;tx=animal.group.position.x+hx/hd*4.2;tz=animal.group.position.z+hz/hd*4.2}else{tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}}
  animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'||animal.state==='drink'?.45:.7,dt);
- animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
+ animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'||animal.state==='shelter'?.45:.7,dt);
  const moving=elapsed<animal.fleeUntil||animal.state==='wander'||animal.state==='inspect'||animal.state==='drink';
  animal.gaitBlend=THREE.MathUtils.damp(animal.gaitBlend||0,moving?1:0,animal.state==='flee'?8:4.2,dt);
  const groupAttending=animal.groupAlarmUntil>elapsed&&animal.state!=='flee';
@@ -1033,7 +1048,7 @@ for(const animal of wildlifeActors){
  animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,wildlifeFacing,animal.state==='inspect'?1.7:2,dt);
  animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);
- animal.head.rotation.x=groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ animal.head.rotation.x=groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='shelter'?.18+Math.sin(elapsed*1.8+animal.phase)*.025:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
  animal.head.rotation.y=THREE.MathUtils.damp(animal.head.rotation.y,groupAttending?0:animal.state==='inspect'?0:animal.state==='social'?Math.sin(elapsed*4+animal.phase)*.09:Math.sin(elapsed*.72+(animal.scanPhase||animal.phase))*(animal.scanAmplitude||.08),3.2,dt);
  if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
  else{
