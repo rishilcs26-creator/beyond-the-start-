@@ -449,6 +449,12 @@ const oasisBasin=new THREE.Mesh(new THREE.CircleGeometry(4.15,40),oasisWaterMat)
 const oasisRim=new THREE.Mesh(new THREE.TorusGeometry(4.25,.34,8,48),oasisRimMat);oasisRim.rotation.x=Math.PI/2;oasisRim.position.y=.015;waterOasis.add(oasisRim);
 const oasisRings=[];
 for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.55+i*.28,.018,5,32),new THREE.MeshBasicMaterial({color:0xb7fff0,transparent:true,opacity:.32}));ring.rotation.x=Math.PI/2;ring.position.set((i-1)*.62,.085,.18*(i%2));waterOasis.add(ring);oasisRings.push(ring)}
+// BULK 106 • A shallow living watershed responds to rain, seasons and nearby life.
+const oasisHydrology={level:.72,target:.72,nextUpdate:0,nextShoreFeedAt:0,phase:0,visits:0};
+planetData.oasisHydrology=planetData.oasisHydrology||{level:.72,visits:0};
+oasisHydrology.level=THREE.MathUtils.clamp(Number(planetData.oasisHydrology.level)||.72,.38,1);
+oasisHydrology.visits=Math.max(0,Number(planetData.oasisHydrology.visits)||0);
+
 for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=4.35+(i%2)*.35,rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.38+(i%3)*.12,0),oasisRimMat);rock.position.set(Math.cos(a)*r,.12,Math.sin(a)*r);rock.rotation.set(i*.31,i*.7,i*.22);waterOasis.add(rock)}
 
 const terrainAccent=mat(0x9b7c76,.98),rockMat=mat(0x514d62,.96),paleRock=mat(0xb4a18b,.94),crystalMat=new THREE.MeshStandardMaterial({color:0x75d8d1,emissive:0x1a777d,emissiveIntensity:.72,roughness:.22,metalness:.16});
@@ -1434,7 +1440,7 @@ if(currentArea==='PLANET SURFACE'){
  const localPetX=petGroup.position.x-surfaceCenter.x,localPetZ=petGroup.position.z-surfaceCenter.z,petGroundY=terrainHeightAt(localPetX,localPetZ);
  const playerJumping=!petState.mounted&&playerAvatar.position.y>.14;
  if(playerJumping&&elapsed>=petState.nextJumpAt&&!petState.swimming){petState.nextJumpAt=elapsed+2.4;petState.jumpUntil=elapsed+.72;petState.mode='play';petState.bond=THREE.MathUtils.clamp(petState.bond+.004,0,1);planetData.playerPet={...planetData.playerPet,bond:petState.bond};updatePetHud()}
- const nearOasis=Math.hypot(px-oasisX,pz-oasisZ)<3.65;
+ const nearOasis=Math.hypot(px-oasisX,pz-oasisZ)<(3.25+oasisHydrology.level*.95);
  petState.swimming=nearOasis&&!petState.mounted;
  if(petState.mounted){petGroup.position.x=px;petGroup.position.z=pz;petGroup.rotation.y=playerAvatar.rotation.y;playerAvatar.position.y=THREE.MathUtils.damp(playerAvatar.position.y,.96,8,dt)}
  else if(petState.swimming){const swimAngle=Math.atan2(pz-oasisZ,px-oasisX);petGroup.position.y=THREE.MathUtils.damp(petGroup.position.y,oasisY+.12,4,dt);petGroup.rotation.y=THREE.MathUtils.damp(petGroup.rotation.y,swimAngle+Math.PI/2,3,dt);petState.mode='swim';petHead.rotation.x=THREE.MathUtils.damp(petHead.rotation.x,-.12+Math.sin(elapsed*2.5)*.07,3,dt)}
@@ -1757,7 +1763,62 @@ if(elapsed-lastHintCheck>.1){ray.setFromCamera(new THREE.Vector2(0,0),camera);le
  cinematicRim.intensity=THREE.MathUtils.damp(cinematicRim.intensity,lightWeather?.55:cinematicPlanet?1.65:1.05,1.5,dt);
  cinematicWarm.intensity=THREE.MathUtils.damp(cinematicWarm.intensity,cinematicPlanet?3.5:10,1.6,dt);
  const exposureTarget=lightWeather?.96:cinematicPlanet?1.22:1.14;renderer.toneMappingExposure=THREE.MathUtils.damp(renderer.toneMappingExposure,exposureTarget,1.25,dt);
- renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);if(travelOpen){updateGalaxyTravel(dt,elapsed);renderer.render(travelScene,travelCamera)}else{renderer.render(scene,camera)}const previewElement=document.getElementById('characterPreview');if(previewElement&&document.getElementById('gamePanel').style.display==='block'){const r=previewElement.getBoundingClientRect();if(r.width>0&&r.height>0){const dpr=Math.min(devicePixelRatio,1.8);renderer.setScissorTest(true);renderer.setViewport(r.left,innerHeight-r.bottom,r.width,r.height);renderer.setScissor(r.left,innerHeight-r.bottom,r.width,r.height);renderer.clearDepth();previewCamera.aspect=r.width/r.height;previewCamera.updateProjectionMatrix();previewAvatar.rotation.y+=dt*.28;renderer.render(characterPreviewScene,previewCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)}}}animate();
+ // BULK 106 • Watershed simulation: storm recharge, seasonal evaporation and a living shoreline.
+if(currentArea==='PLANET SURFACE'){
+ oasisHydrology.phase+=dt;
+ if(elapsed>=oasisHydrology.nextUpdate){
+  oasisHydrology.nextUpdate=elapsed+2.4;
+  const seasonalEvaporation=[.0011,.0021,.0016,.00065][ecologySeason%4];
+  const stormRecharge=stormActive?(.0035+.0045*stormIntensity):0;
+  const atmosphericRecharge=skyweaveActive?.00045:0;
+  oasisHydrology.level=THREE.MathUtils.clamp(oasisHydrology.level-seasonalEvaporation+stormRecharge+atmosphericRecharge,.38,1);
+  if(!stormActive&&oasisHydrology.level<.48)oasisHydrology.level=Math.min(.48,oasisHydrology.level+.00035);
+  oasisHydrology.target=oasisHydrology.level;
+  planetData.oasisHydrology={level:Number(oasisHydrology.level.toFixed(4)),visits:oasisHydrology.visits};
+  const shorelineRadius=3.25+oasisHydrology.level*.95;
+  for(let i=0;i<alienPlants.length;i++){
+   const plant=alienPlants[i],distance=Math.hypot(plant.group.position.x-oasisX,plant.group.position.z-oasisZ);
+   if(distance<shorelineRadius+3.2){
+    const falloff=1-distance/(shorelineRadius+3.2);
+    plant.moisture=THREE.MathUtils.clamp(plant.moisture+falloff*(stormActive?.006:.0014),.12,1);
+    if(oasisHydrology.level>.78)plant.vitality=THREE.MathUtils.clamp(plant.vitality+falloff*.0008,.18,1);
+    const index=alienPlants.indexOf(plant);
+    planetData.floraRecords[index]={vitality:Number(plant.vitality.toFixed(3)),moisture:Number(plant.moisture.toFixed(3)),soilNutrient:Number((plant.soilNutrient??.28).toFixed(3)),pollinationCount:plant.pollinationCount||0};
+   }
+  }
+ }
+ const level=oasisHydrology.level,breath=.5+.5*Math.sin(elapsed*1.25);
+ oasisBasin.scale.set(1,.82+level*.18,1);
+ oasisBasin.position.y=.045+(level-.72)*.11;
+ oasisWaterMat.opacity=.58+level*.29;
+ oasisWaterMat.color.setHSL(.49+(.72-level)*.055,.42,.37+level*.08);
+ oasisRimMat.emissive?.setHex(0x183e45);
+ oasisRimMat.emissiveIntensity=.08+level*.12;
+ for(let i=0;i<oasisRings.length;i++){
+  const ring=oasisRings[i],wave=(oasisHydrology.phase*.34+i/3)%1;
+  ring.scale.setScalar(.72+wave*1.65);
+  ring.material.opacity=(1-wave)*(.12+level*.2)*(.65+.35*breath);
+  ring.position.y=.075+(level-.72)*.11+i*.003;
+ }
+ // Calm native visitors pause at the water's edge; survival states always take precedence.
+ for(const animal of wildlifeActors){
+  if(animal.rare||!animal.group.visible||animal.state==='flee'||animal.state==='protect'||animal.state==='shelter'||stormActive)continue;
+  const distance=Math.hypot(animal.group.position.x-oasisX,animal.group.position.z-oasisZ);
+  if(distance<5.1&&elapsed>=(animal.nextWaterLookAt||0)){
+   animal.nextWaterLookAt=elapsed+7+((animal.speciesIndex||0)%3)*2;
+   animal.waterLookUntil=elapsed+1.8;
+   animal.waterLookX=oasisX;animal.waterLookZ=oasisZ;
+   oasisHydrology.visits=Math.min(999,oasisHydrology.visits+1);
+   planetData.oasisHydrology={level:Number(level.toFixed(4)),visits:oasisHydrology.visits};
+  }
+  if(animal.waterLookUntil>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'){
+   const dx=animal.waterLookX-animal.group.position.x,dz=animal.waterLookZ-animal.group.position.z;
+   animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(dx,dz),1.5,dt);
+   animal.head.rotation.x=THREE.MathUtils.damp(animal.head.rotation.x,-.16,1.8,dt);
+  }
+ }
+}
+renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);if(travelOpen){updateGalaxyTravel(dt,elapsed);renderer.render(travelScene,travelCamera)}else{renderer.render(scene,camera)}const previewElement=document.getElementById('characterPreview');if(previewElement&&document.getElementById('gamePanel').style.display==='block'){const r=previewElement.getBoundingClientRect();if(r.width>0&&r.height>0){const dpr=Math.min(devicePixelRatio,1.8);renderer.setScissorTest(true);renderer.setViewport(r.left,innerHeight-r.bottom,r.width,r.height);renderer.setScissor(r.left,innerHeight-r.bottom,r.width,r.height);renderer.clearDepth();previewCamera.aspect=r.width/r.height;previewCamera.updateProjectionMatrix();previewAvatar.rotation.y+=dt*.28;renderer.render(characterPreviewScene,previewCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)}}}animate();
 const isTouchDevice=()=>matchMedia('(pointer: coarse)').matches||('ontouchstart' in window);window.__auroraStartGame=async()=>{if(worldAudioOn)worldAudio.resume();else startWorldAudio();if(isTouchDevice()){mobileActive=true;document.getElementById('mobile').style.display='none';document.getElementById('lookZone').style.display='none';document.getElementById('joystick').style.display='flex';try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation?.lock)await screen.orientation.lock('landscape')}catch(e){}}else{controls.unlock?.()}openGalaxyNavigation()};window.__auroraMarkStarted?.();renderer.domElement.addEventListener('click',()=>{if(document.getElementById('intro').style.display==='none'&&!isTouchDevice()&&!controls.isLocked)controls.lock()});controls.addEventListener('unlock',()=>{});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix();renderer.setPixelRatio(renderScale())});window.addEventListener('orientationchange',()=>setTimeout(()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix()},250));updateUI();
 // Developer phase selector is exposed only when explicitly launched with ?developer=1.
