@@ -985,6 +985,7 @@ for(const animal of wildlifeActors){
   }else if(!planetData.wildlifeSeen){planetData.wildlifeSeen=true;reward('A native lifeform has been documented • Field journal updated',12,8)}
   if(!animal.rare&&dist<5.2){const sightings=planetData.speciesSightings||(planetData.speciesSightings=[]);if(!sightings.includes(animal.speciesIndex)){sightings.push(animal.speciesIndex);planetData.biodiversityObserved=true;const speciesNames=['Ridgeback grazer','Crested glider','Amber-tailed juvenile'];rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'species survey','documented the '+speciesNames[animal.speciesIndex]+' and its distinctive anatomy');updateUI()}}
  }
+ const fearRadius=3.05+(animal.boldness||.5)*1.25-(animal.playerTrust||0)*.78+(animal.playerFear||0)*.52;
  // BULK 84 • Individual wildlife remember safe encounters, frightening approaches and familiar companions.
  if(!animal.rare&&elapsed>=(animal.relationshipCheckAt||0)){
   animal.relationshipCheckAt=elapsed+4.5+(animal.phase%2);
@@ -996,7 +997,6 @@ for(const animal of wildlifeActors){
    if(animal.relationshipMemory===1&&dist<8){animal.firstPlayerEncounter=true}
   }else if(dist>16){animal.playerFear=THREE.MathUtils.damp(animal.playerFear||0,0,.12,4.5)}
  }
- const fearRadius=3.05+(animal.boldness||.5)*1.25-(animal.playerTrust||0)*.78+(animal.playerFear||0)*.52;
  const alert=dist<fearRadius+3.2&&dist>=fearRadius;
  const enteringFlee=dist<fearRadius&&animal.state!=='flee';
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee'}
