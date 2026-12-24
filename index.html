@@ -342,6 +342,37 @@ function startCaptainMoment(member){
  const voices=window.speechSynthesis.getVoices().filter(v=>/^en(-|_)/i.test(v.lang));const preferred=voices.find(v=>profile?.voice.test(v.name))||voices.find(v=>/en-US/i.test(v.lang))||voices[0];if(preferred)utterance.voice=preferred;
  const finish=()=>{if(member.actor)member.actor.talking=false;updateUI()};utterance.onend=finish;utterance.onerror=finish;window.speechSynthesis.speak(utterance);
 }
+// BULK 139 • CONTEXTUAL CREW REFLECTIONS — spoken observations, never objectives.
+function crewFieldReflectionEvent(){
+ if(currentArea!=='PLANET SURFACE')return null;
+ if(stormActive)return 'weather';
+ if(planetDayCycle&&planetDayCycle.night>.72)return 'night';
+ let nearestWildlife=Infinity;for(const animal of wildlifeActors){if(!animal.group.visible)continue;nearestWildlife=Math.min(nearestWildlife,animal.group.position.distanceTo(playerAvatar.position))}
+ if(nearestWildlife<5.2)return 'wildlife';
+ if(oasisHydrology&&oasisHydrology.visits>0&&Math.hypot(playerAvatar.position.x-oasisX,playerAvatar.position.z-oasisZ)<7)return 'water';
+ if(planetData.nocturnalPollinationObserved||planetData.twilightObserved)return 'ecology';
+ if(planetData.ancientEchoHeard&&planetData.resonanceCommunionObserved)return 'resonance';
+ return null;
+}
+function startCrewFieldReflection(member,event){
+ const m=member?.mind;if(!m||!event||awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return false;
+ const now=performance.now()/1000,history=Array.isArray(m.fieldReflections)?m.fieldReflections:[];
+ if(now<(m.fieldReflectionNextAt||0)||history.some(item=>item.event===event&&now-item.at<150))return false;
+ const lines={
+  weather:{ENGINEER:['The air is carrying a lot of fine mineral dust. It changes how the light catches every ridge.','I can hear the wind moving across the suit. Let us give the squall a moment.'],XENOECOLOGIST:['Everything is finding shelter in its own way. I love how this world makes room for life.','The plants are bending with the gusts, not fighting them. There is a lesson in that.']},
+  night:{ENGINEER:['The stars are much clearer out here. I almost wish I could switch off every instrument and just look.','The temperature is falling, but the ground is still holding the day’s warmth.'],XENOECOLOGIST:['Listen. The night belongs to a completely different community of life.','Those little lights are not decoration. Something living is at work beneath them.']},
+  wildlife:{ENGINEER:['I thought I was watching that creature. It seems to have been studying us too.','I am keeping my distance. Curiosity should never become a reason to crowd another animal.'],XENOECOLOGIST:['Look at the way it moves. It has its own reasons for being here, quite apart from us.','I hope we get to see it again. I would rather earn its trust than chase it.']},
+  water:{ENGINEER:['The waterline has shifted since we arrived. This place is quietly changing all the time.','There is a whole network of life around this little oasis.'],XENOECOLOGIST:['The water brings everyone together, but each species visits in its own rhythm.','I could sit here for hours and watch the shoreline breathe.']},
+  ecology:{ENGINEER:['The smallest changes seem to ripple through the whole landscape.','I keep finding patterns in the way this world responds to light.'],XENOECOLOGIST:['A flower opening can change the evening for half a dozen other species.','This ecosystem is full of conversations we are only beginning to understand.']},
+  resonance:{ENGINEER:['I still cannot explain that signal. I am glad we did not rush past it.','Some things deserve to remain mysteries for a little longer.'],XENOECOLOGIST:['It felt less like a machine calling and more like a place remembering itself.','I wonder what else this world has been trying to tell us.']}
+ };
+ const roleLines=lines[event]?.[member.role]||lines.ecology[member.role],line=roleLines[Math.floor(Math.random()*roleLines.length)];
+ history.push({event,at:now});m.fieldReflections=history.slice(-8);m.fieldReflectionNextAt=now+112+Math.random()*48;m.mood=event==='weather'?'uneasy':event==='wildlife'?'curious':'thoughtful';
+ rememberCrew(member,'field-reflection',event);if(member.actor)member.actor.talking=true;toast(member.name+': “'+line+'”');
+ const utterance=new SpeechSynthesisUtterance(line),profile=dialogueVoiceProfiles[member.role==='ENGINEER'?'sol':'tavi'];utterance.lang='en-US';utterance.rate=profile?.rate??.94;utterance.pitch=profile?.pitch??1.04;utterance.volume=.84;
+ const voices=window.speechSynthesis.getVoices().filter(v=>/^en(-|_)/i.test(v.lang)),preferred=voices.find(v=>profile?.voice.test(v.name))||voices.find(v=>/en-US/i.test(v.lang))||voices[0];if(preferred)utterance.voice=preferred;
+ const finish=()=>{if(member.actor)member.actor.talking=false};utterance.onend=finish;utterance.onerror=finish;window.speechSynthesis.speak(utterance);return true;
+}
 // BUILD 51 • DISTINCT CREW IDENTITY, HABITS & PERSONAL OPINIONS.
 // These authored preferences make the same discovery feel different to each specialist.
 awayTeam.forEach(member=>{const m=member.mind;if(!m)return;m.identity=member.role==='ENGINEER'?{curiosityStyle:'analytical',riskTolerance:.68,fieldPriority:'structures',socialStyle:'dry-warm',favoriteDiscovery:'resonator',patience:.74}:{curiosityStyle:'intuitive',riskTolerance:.38,fieldPriority:'living systems',socialStyle:'expressive',favoriteDiscovery:'wildlife',patience:.91};m.habits=member.role==='ENGINEER'?{checkEquipment:true,inspectPatterns:true,quietIntervals:1.18}:{checkEquipment:false,inspectPatterns:false,quietIntervals:1.42};m.opinions=m.opinions||{lastDisagreement:'',agreement:0,sharedTalks:0,relationshipArc:'new'};m.opinions.sharedTalks=Number(m.opinions.sharedTalks)||0;m.opinions.relationshipArc=m.opinions.relationshipArc||'new';});
