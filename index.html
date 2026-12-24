@@ -332,7 +332,35 @@ for(const [i,p] of [[0,[-7,-20]],[1,[8,-28]],[2,[-2,-43]]].entries()){
  const sample=prop(node,new THREE.SphereGeometry(.2,12,10),new THREE.MeshBasicMaterial({color:0xe7d59b}),0,1.55,0);sample.visible=false;
  node.userData={action:'planetSample',label:'Collect the luminous mineral sample',sampleId:i};sampleNodes.push(node);
 }
-for(let i=0;i<46;i++){const a=i*2.399,r=13+(i%9)*4.2,x=surfaceCenter.x+Math.cos(a)*r,z=surfaceCenter.z+Math.sin(a)*r;const rock=prop(planetSurface,new THREE.DodecahedronGeometry(.65+(i%4)*.26,0),i%3?rockMat:paleRock,x,.18,z);rock.rotation.set(a*.4,a,a*.7);rock.scale.y=.55+(i%3)*.2}
+// BUILD 25 • Geological formations: clustered strata boulders and terrain-following regolith.
+function terrainHeightAt(tx,tz){const ridge=Math.sin(tx*.105+tz*.052)*.72+Math.cos(tz*.14-tx*.04)*.46;const basin=Math.max(0,1-Math.hypot(tx*.012,tz*.012));return ridge*basin*.72-.08}
+const formationMats=[rockMat,paleRock,mat(0x756b79,.98),mat(0x68616f,.96)];
+const formationGeo=[new THREE.DodecahedronGeometry(.82,0),new THREE.IcosahedronGeometry(.58,0),new THREE.DodecahedronGeometry(.38,0)];
+let geologySeed=2509;const geologyRand=()=>{geologySeed=(geologySeed*1664525+1013904223)>>>0;return geologySeed/4294967296};
+for(let i=0;i<15;i++){
+ const a=i*2.399,r=15+(i%5)*5.1,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
+ const count=2+(i%3),baseMat=formationMats[i%formationMats.length];
+ for(let j=0;j<count;j++){
+  const angle=geologyRand()*Math.PI*2,spread=j===0?0:.65+geologyRand()*1.65;
+  const tx=cx+Math.cos(angle)*spread,tz=cz+Math.sin(angle)*spread;
+  const size=j===0?.9+geologyRand()*.72:.34+geologyRand()*.62;
+  const geo=formationGeo[j===0?0:(j===1?1:2)];
+  const rock=prop(planetSurface,geo,baseMat,surfaceCenter.x+tx,terrainHeightAt(tx,tz)+size*.42,surfaceCenter.z+tz);
+  rock.rotation.set(geologyRand()*.7,geologyRand()*Math.PI*2,geologyRand()*.55);
+  rock.scale.set(size*(.8+geologyRand()*.45),size*(.55+geologyRand()*.5),size*(.8+geologyRand()*.4));
+  rock.castShadow=!mobileGPU;rock.receiveShadow=true;
+ }
+}
+// Fine gravel is instanced to add scale without creating dozens of separate draw calls.
+const gravelCount=mobileGPU?58:112,gravelGeo=new THREE.IcosahedronGeometry(.12,0),gravelMat=mat(0x8a7d82,.98);
+const gravel=new THREE.InstancedMesh(gravelGeo,gravelMat,gravelCount),gravelDummy=new THREE.Object3D();
+for(let i=0;i<gravelCount;i++){
+ const a=geologyRand()*Math.PI*2,r=9+geologyRand()*40,tx=Math.cos(a)*r,tz=Math.sin(a)*r,size=.35+geologyRand()*.9;
+ gravelDummy.position.set(surfaceCenter.x+tx,terrainHeightAt(tx,tz)+.025,surfaceCenter.z+tz);
+ gravelDummy.rotation.set(geologyRand()*2,geologyRand()*Math.PI*2,geologyRand()*2);
+ gravelDummy.scale.set(size,.45*size,size);gravelDummy.updateMatrix();gravel.setMatrixAt(i,gravelDummy.matrix);
+}
+gravel.instanceMatrix.needsUpdate=true;gravel.receiveShadow=true;planetSurface.add(gravel);
 // BUILD 17 • Small native fauna wander the landing zone and retreat when approached.
 const wildlifeActors=[];
 for(let i=0;i<3;i++){
