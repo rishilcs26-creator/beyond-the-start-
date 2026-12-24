@@ -734,7 +734,13 @@ const awayTeamChatLines=[
 ];
 function startAwayTeamConversation(){
  if(awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return;
- const pair=awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
+ const resonatorMemory=awayTeam.some(m=>crewHasMemory(m,'resonator',120));
+ const wildlifeMemory=awayTeam.some(m=>crewHasMemory(m,'wildlife',100));
+ const pair=resonatorMemory
+  ?[{who:'Chief Engineer Sol',id:'sol',text:'I keep hearing that resonator in my head. The signal felt less like a machine starting up and more like something answering us.'},{who:'Tavi the Botanist',id:'tavi',text:'That is what stayed with me too. It did not feel empty out here. It felt as though the planet was listening.'}]
+  :wildlifeMemory
+   ?[{who:'Tavi the Botanist',id:'tavi',text:'I wonder whether that little creature remembers us. It watched us long after it could have run.'},{who:'Chief Engineer Sol',id:'sol',text:'Could be recognition, or curiosity. Either way, I am glad we gave it room.'}]
+   :awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
  awayTeamChatBusy=true;let index=0;
  const next=()=>{
   if(index>=pair.length){awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});awayTeamChatBusy=false;awayTeamChatNext=performance.now()/1000+34+Math.random()*26;return}
@@ -802,7 +808,7 @@ window.playMocap=function(id){const clip=mocapClips[id];if(!clip)return;const re
 const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const clock=new THREE.Clock();let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,cameraCollisionDistance=0;function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const elapsed=clock.elapsedTime;const planetWind=currentArea==='PLANET SURFACE';
-if(planetWind&&elapsed>=stormNextAt&&!stormActive){stormActive=true;stormEndsAt=elapsed+15;stormNextAt=elapsed+62;stormCount++;stormParticles.visible=true;if(!planetData.stormsObserved){planetData.stormsObserved=true;updateUI()}if(elapsed-stormNoticeAt>20){toast('ION-DUST SQUALL APPROACHING • Visibility reduced');stormNoticeAt=elapsed}}
+if(planetWind&&elapsed>=stormNextAt&&!stormActive){stormActive=true;awayTeam.forEach(member=>rememberCrew(member,'storm','ion-dust squall'));stormEndsAt=elapsed+15;stormNextAt=elapsed+62;stormCount++;stormParticles.visible=true;if(!planetData.stormsObserved){planetData.stormsObserved=true;updateUI()}if(elapsed-stormNoticeAt>20){toast('ION-DUST SQUALL APPROACHING • Visibility reduced');stormNoticeAt=elapsed}}
 if(stormActive&&elapsed>=stormEndsAt){stormActive=false;stormParticles.visible=false;toast('Planetary squall has passed • skies clearing')}
 if(stormParticles.visible){const attr=stormGeometry.attributes.position;for(let i=0;i<stormParticleCount;i++){const k=i*3;stormPositions[k]+=dt*(1.1+windGust*2.2);stormPositions[k+1]+=Math.sin(elapsed*.7+i)*dt*.12;stormPositions[k+2]+=dt*(.35+windGust*.8);if(stormPositions[k]>surfaceCenter.x+48)stormPositions[k]=surfaceCenter.x-48;if(stormPositions[k+2]>surfaceCenter.z+48)stormPositions[k+2]=surfaceCenter.z-48}attr.needsUpdate=true;stormMaterial.opacity=stormActive?.34:0}
 if(scene.fog){const targetDensity=planetWind?(stormActive?.027:.012):.012;scene.fog.density=THREE.MathUtils.damp(scene.fog.density,targetDensity,stormActive?1.6:1.1,dt);const targetFog=planetWind&&stormActive?new THREE.Color(0x796c68):new THREE.Color(0x111d32);scene.fog.color.lerp(targetFog,1-Math.exp(-dt*1.1))}if(elapsed>=windNextUpdate){windNextUpdate=elapsed+.32;windGust=THREE.MathUtils.clamp(.52+.27*Math.sin(elapsed*.31)+.18*Math.sin(elapsed*.83+1.4),.08,1);if(worldAudioOn&&windGain){const base=planetWind?.34:.0001;windGain.gain.setTargetAtTime(planetWind?base*(.68+.52*windGust):base,worldAudio.currentTime,.42)}}// Native plants flex with the same gust field that drives the planetary ambience.
@@ -835,7 +841,7 @@ for(const animal of wildlifeActors){
  const alert=dist<fearRadius+3.2&&dist>=fearRadius;
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee'}
  if(animal.memoryThreatUntil>elapsed&&dist<9&&elapsed>=animal.fleeUntil){animal.state='alert';animal.stateUntil=elapsed+.9}
- if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil){
+ if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
   const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
   animal.state=drinkWindow?'drink':['wander','graze','rest'][cycle];animal.stateUntil=elapsed+(drinkWindow?3.2:2.5+(animal.phase%1)*2);
