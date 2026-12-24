@@ -950,6 +950,7 @@ const facingYaw=Math.atan2(dx,dz);const facingDelta=THREE.MathUtils.euclideanMod
 if(currentArea==='PLANET SURFACE'){
  for(const member of awayTeam){
   if(!member.model.visible)continue;
+  const mind=member.mind;
   const px=playerAvatar.position.x,pz=playerAvatar.position.z;
   const playerDist=Math.hypot(px-member.model.position.x,pz-member.model.position.z);
   const yaw=playerAvatar.rotation.y;
@@ -966,7 +967,7 @@ if(currentArea==='PLANET SURFACE'){
    }
   }
   // Personality-weighted utility evaluation, refreshed on staggered decision beats.
-  const mind=member.mind,otherCrew=awayTeam.find(candidate=>candidate!==member&&candidate.model.visible);
+  const otherCrew=awayTeam.find(candidate=>candidate!==member&&candidate.model.visible);
   const crewGap=otherCrew?member.model.position.distanceTo(otherCrew.model.position):Infinity;
   const nearbyLife=wildlifeActors.reduce((best,animal)=>{if(!animal.group.visible||(animal.rare&&!planetData.beaconActive))return best;return Math.min(best,member.model.position.distanceTo(animal.group.position))},Infinity);
   if(mind&&elapsed>=mind.nextDecision){
