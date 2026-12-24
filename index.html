@@ -469,7 +469,7 @@ for(let i=0;i<8;i++){
  const tail=new THREE.Mesh(aquaticTailGeo,aquaticMats[i%3]);tail.rotation.x=Math.PI/2;tail.position.z=-.39;group.add(tail);
  const dorsal=new THREE.Mesh(aquaticFinGeo,aquaticMats[i%3]);dorsal.position.set(0,.105,-.02);dorsal.rotation.x=-.24;group.add(dorsal);
  for(const side of [-1,1]){const eye=new THREE.Mesh(aquaticEyeGeo,aquaticEyeMat);eye.position.set(side*.115,.035,.205);group.add(eye)}
- group.visible=true;waterOasis.add(group);aquaticSchool.push({group,tail,dorsal,material:aquaticMats[i%3],phase:i*1.73,radius:1.12+(i%4)*.34,speed:.31+(i%3)*.045,depth:.075+(i%3)*.018});
+ group.visible=true;waterOasis.add(group);aquaticSchool.push({group,tail,dorsal,phase:i*1.73,radius:1.12+(i%4)*.34,speed:.31+(i%3)*.045,depth:.075+(i%3)*.018});
 }
 // BULK 106 • A shallow living watershed responds to rain, seasons and nearby life.
 const oasisHydrology={level:.72,target:.72,nextUpdate:0,nextShoreFeedAt:0,phase:0,visits:0};
@@ -1832,7 +1832,8 @@ if(currentArea==='PLANET SURFACE'){
  // A fixed school swims below the clear surface, gathers around calm wildlife and scatters gently from close visitors.
  const captainWaterDistance=Math.hypot(playerAvatar.position.x-oasisX,playerAvatar.position.z-oasisZ),petWaterDistance=Math.hypot(petGroup.position.x-oasisX,petGroup.position.z-oasisZ),visitorNearWater=Math.min(captainWaterDistance,petWaterDistance)<7.5;
  let wildlifeAtWater=false;for(const animal of wildlifeActors){if(animal.group.visible&&animal.waterLookUntil>elapsed){wildlifeAtWater=true;break}}
- for(const fish of aquaticSchool){const phase=elapsed*fish.speed+fish.phase,scatter=visitorNearWater?.62:0,gather=wildlifeAtWater?.22:0,radius=fish.radius+scatter-gather+(level-.72)*.25;fish.group.position.set(Math.cos(phase)*radius,.085+(level-.72)*.07+Math.sin(elapsed*1.8+fish.phase)*.018-fish.depth*.16,Math.sin(phase)*radius);fish.group.rotation.y=-phase;fish.tail.rotation.y=Math.sin(elapsed*7.2+fish.phase)*(.24+(visitorNearWater?.12:0));fish.dorsal.rotation.z=Math.sin(elapsed*3.1+fish.phase)*.09;fish.material.emissiveIntensity=.08+level*.16+.08*(.5+.5*Math.sin(elapsed*1.4+fish.phase))}
+ for(let i=0;i<aquaticMats.length;i++)aquaticMats[i].emissiveIntensity=.08+level*.16+.08*(.5+.5*Math.sin(elapsed*1.4+i*1.9));
+ for(const fish of aquaticSchool){const phase=elapsed*fish.speed+fish.phase,scatter=visitorNearWater?.62:0,gather=wildlifeAtWater?.22:0,radius=fish.radius+scatter-gather+(level-.72)*.25;fish.group.position.set(Math.cos(phase)*radius,.085+(level-.72)*.07+Math.sin(elapsed*1.8+fish.phase)*.018-fish.depth*.16,Math.sin(phase)*radius);fish.group.rotation.y=-phase;fish.tail.rotation.y=Math.sin(elapsed*7.2+fish.phase)*(.24+(visitorNearWater?.12:0));fish.dorsal.rotation.z=Math.sin(elapsed*3.1+fish.phase)*.09}
  if(captainWaterDistance<6&&!planetData.aquaticLifeObserved){planetData.aquaticLifeObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'native aquatic life','a small school of translucent glassfin swimmers gathered beneath the mineral-water surface');updateUI()}
 
  oasisBasin.scale.set(1,.82+level*.18,1);
