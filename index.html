@@ -456,7 +456,7 @@ for(let i=0;i<12;i++){
  const angle=i*Math.PI*2/12,r=4.75+(i%3)*.42,group=new THREE.Group();
  for(let j=0;j<3;j++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.045,.62+(j%2)*.18,5),reedStemMat);stem.position.set((j-1)*.16,.31+(j%2)*.09,((j%2)-.5)*.15);stem.rotation.z=(j-1)*.13;group.add(stem);const leaf=new THREE.Mesh(new THREE.ConeGeometry(.085,.48,5),reedLeafMat);leaf.position.set((j-1)*.17,.68+(j%2)*.08,((j%2)-.5)*.15);leaf.rotation.z=(j-1)*.24;group.add(leaf)}
  group.position.set(Math.cos(angle)*r,.02,Math.sin(angle)*r);group.rotation.y=angle;group.scale.setScalar(.72+(i%4)*.1);waterOasis.add(group);shorelineReeds.push({group,phase:i*.83,baseScale:group.scale.x});
- const pad=new THREE.Mesh(new THREE.CircleGeometry(.38+(i%3)*.07,9),padMat);pad.rotation.x=-Math.PI/2;pad.position.set(Math.cos(angle+.24)* (3.2+(i%2)*.3),.105,Math.sin(angle+.24)*(3.2+(i%2)*.3));pad.scale.set(1,.72,1);waterOasis.add(pad);shorelinePads.push({mesh:pad,phase:i*1.17});
+ if(i%2===0){const pad=new THREE.Mesh(new THREE.CircleGeometry(.38+(i%3)*.07,9),padMat);pad.rotation.x=-Math.PI/2;pad.position.set(Math.cos(angle+.24)* (3.2+(i%2)*.3),.105,Math.sin(angle+.24)*(3.2+(i%2)*.3));pad.scale.set(1,.72,1);waterOasis.add(pad);shorelinePads.push({mesh:pad,phase:i*1.17});}
  if(i%2===0){const bloom=new THREE.Mesh(new THREE.SphereGeometry(.095,8,6),shoreBloomMat);bloom.position.set(Math.cos(angle)* (3.25+(i%3)*.18),.18,Math.sin(angle)*(3.25+(i%3)*.18));bloom.scale.set(1,.62,1);waterOasis.add(bloom);shorelineBlooms.push({mesh:bloom,phase:i*.91})}
 }
 // BULK 106 • A shallow living watershed responds to rain, seasons and nearby life.
@@ -1834,7 +1834,7 @@ if(currentArea==='PLANET SURFACE'){
   if(animal.rare||!animal.group.visible||animal.state==='flee'||animal.state==='protect'||animal.state==='shelter'||stormActive)continue;
   const distance=Math.hypot(animal.group.position.x-oasisX,animal.group.position.z-oasisZ);
   if(distance<5.1&&elapsed>=(animal.nextWaterLookAt||0)){
-   if(distance<4.8&&animal.state!=='drink'&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&elapsed>=(animal.nextShoreVisitAt||0)){animal.nextShoreVisitAt=elapsed+34+(animal.phase%1)*12;animal.shoreAngle=Math.atan2(animal.group.position.z-oasisZ,animal.group.position.x-oasisX);animal.state='wade';animal.stateUntil=elapsed+5.5;if(!planetData.shorelineObserved){planetData.shorelineObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'living shoreline','native fauna visited the wetland edge among floating pads and wind-moving reeds');updateUI()}}
+   if(distance<4.8&&(animal.state==='rest'||animal.state==='wander')&&elapsed>=(animal.nextShoreVisitAt||0)){animal.nextShoreVisitAt=elapsed+34+(animal.phase%1)*12;animal.shoreAngle=Math.atan2(animal.group.position.z-oasisZ,animal.group.position.x-oasisX);animal.state='wade';animal.stateUntil=elapsed+5.5;if(!planetData.shorelineObserved){planetData.shorelineObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'living shoreline','native fauna visited the wetland edge among floating pads and wind-moving reeds');updateUI()}}
    animal.nextWaterLookAt=elapsed+7+((animal.speciesIndex||0)%3)*2;
    animal.waterLookUntil=elapsed+1.8;
    animal.waterLookX=oasisX;animal.waterLookZ=oasisZ;
