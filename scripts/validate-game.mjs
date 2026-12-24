@@ -67,4 +67,53 @@ else {
   }
 }
 
+
+const startupStart = html.indexOf('function readStartupCampaign(){');
+const startupEnd = html.indexOf('const deepSpacePhenomena=[]', startupStart);
+if (validatorStart < 0 || validatorEnd < 0 || startupStart < 0 || startupEnd < 0) fail('Campaign recovery helpers could not be isolated for tests.');
+else {
+  const startupSource = html.slice(startupStart, startupEnd);
+  const helperSource = html.slice(validatorStart, validatorEnd) + ';' + startupSource + ';globalThis.readStartupCampaign = readStartupCampaign;';
+  const makeStorage = initial => {
+    const values = new Map(Object.entries(initial || {}));
+    return { getItem: key => values.has(key) ? values.get(key) : null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key), values };
+  };
+  try {
+    const sandbox = { localStorage: makeStorage(), window: {} };
+    runInNewContext(helperSource, sandbox, { timeout: 1000 });
+    const validPrimary = { saveVersion: 2, playerName: 'Current Captain' };
+    const validBackup = { saveVersion: 2, playerName: 'Recovered Captain' };
+    sandbox.localStorage = makeStorage({ beyondStarsSave: JSON.stringify(validPrimary), 'beyondStarsSave.backup': JSON.stringify(validBackup) });
+    sandbox.window = {};
+    assert.equal(sandbox.readStartupCampaign().playerName, 'Current Captain');
+    assert.equal(sandbox.window.__auroraRecoveredCampaign, undefined);
+
+    sandbox.localStorage = makeStorage({ beyondStarsSave: '{broken-json', 'beyondStarsSave.backup': JSON.stringify(validBackup) });
+    sandbox.window = {};
+    assert.equal(sandbox.readStartupCampaign().playerName, 'Recovered Captain');
+    assert.equal(JSON.parse(sandbox.localStorage.getItem('beyondStarsSave')).playerName, 'Recovered Captain');
+    assert.equal(sandbox.window.__auroraRecoveredCampaign, true);
+
+    sandbox.localStorage = makeStorage({ 'beyondStarsSave.backup': JSON.stringify(validBackup) });
+    sandbox.window = {};
+    assert.equal(sandbox.readStartupCampaign().playerName, 'Recovered Captain');
+    assert.equal(sandbox.window.__auroraRecoveredCampaign, true);
+
+    sandbox.localStorage = makeStorage({ beyondStarsSave: JSON.stringify({ saveVersion: 3, playerName: 'Future Captain' }), 'beyondStarsSave.backup': JSON.stringify(validBackup) });
+    sandbox.window = {};
+    assert.equal(sandbox.readStartupCampaign(), null);
+    assert.equal(JSON.parse(sandbox.localStorage.getItem('beyondStarsSave')).playerName, 'Future Captain');
+    assert.equal(sandbox.window.__auroraFutureSave, true);
+
+    sandbox.localStorage = makeStorage({ beyondStarsSave: '{broken-json', 'beyondStarsSave.backup': '{also-broken' });
+    sandbox.window = {};
+    assert.equal(sandbox.readStartupCampaign(), null);
+    assert.equal(sandbox.localStorage.getItem('beyondStarsSave'), '{broken-json');
+    checked++;
+    console.log('Campaign startup recovery tests passed: 5 primary/backup/future-version cases.');
+  } catch (error) {
+    fail('Campaign startup recovery tests failed: ' + error.message);
+  }
+}
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
