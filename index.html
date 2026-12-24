@@ -266,9 +266,26 @@ scene.remove(playerAvatar);scene.add(playerAvatar);playerAvatar.position.set(0,0
 // BUILD 34 • CAPTAIN-LED PLANETARY AWAY TEAM.
 // These companions deploy with the captain on planetary landings and stay out of the ship's opening flow.
 const awayTeam=[
- {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0,fieldTaskDone:false},
- {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2,fieldTaskDone:false}
+ {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0,fieldTaskDone:false,mind:{curiosity:.72,sociability:.48,caution:.66,confidence:.78,mood:'focused',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0}},
+ {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2,fieldTaskDone:false,mind:{curiosity:.92,sociability:.82,caution:.42,confidence:.62,mood:'curious',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0}}
 ];
+// BUILD 49 • COGNITIVE LIFE SYSTEM.
+// Local utility AI with bounded event memory and distinct personality traits.
+// Decisions are staggered; no external service or network call runs during gameplay.
+function rememberCrew(member,event,detail=''){
+ const mind=member?.mind;if(!mind)return;
+ const last=mind.memories[mind.memories.length-1],now=performance.now()/1000;
+ if(last&&last.event===event&&last.detail===detail&&now-last.at<18)return;
+ mind.memories.push({event,detail,at:now});if(mind.memories.length>8)mind.memories.shift();
+ if(event==='discovery'||event==='wildlife'||event==='resonator')mind.bond=Math.min(1,mind.bond+.025);
+ if(event==='storm')mind.mood='uneasy';
+ if(event==='discovery')mind.mood=member.role==='ENGINEER'?'satisfied':'inspired';
+ if(event==='wildlife')mind.mood='curious';
+}
+function crewHasMemory(member,event,seconds=90){
+ const mind=member?.mind;if(!mind)return false;const now=performance.now()/1000;
+ return mind.memories.some(m=>m.event===event&&now-m.at<seconds);
+}
 awayTeam.forEach(member=>{member.model.visible=false;member.model.userData.name=member.name;member.model.userData.awayTeam=true;const actor=animatedNPCs[animatedNPCs.length-1];actor.kind='awayTeam';actor.originX=0;actor.originZ=0;member.actor=actor;});
 
 let previewAvatar=null;function applyPlayerAppearance(){
@@ -486,7 +503,7 @@ for(let i=0;i<3;i++){
  for(const side of [-1,1]){prop(creature,new THREE.SphereGeometry(.045,10,8),glow,side*.105,.57,.49);const fin=prop(creature,new THREE.ConeGeometry(.12,.34,8),shell,side*.29,.42,-.04);fin.rotation.z=side*.9}
  const tail=prop(creature,new THREE.ConeGeometry(.13,.58,8),shell,0,.42,-.43);tail.rotation.x=Math.PI/2;
  const px=surfaceCenter.x+(-1+i)*8,pz=surfaceCenter.z-17-i*3;creature.position.set(px,0,pz);planetSurface.add(creature);
- wildlifeActors.push({group:creature,body,head,tail,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,state:'wander',stateUntil:0,rare:false});
+ wildlifeActors.push({group:creature,body,head,tail,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:[.24,.68,.46][i],curiosity:[.82,.52,.7][i],state:'wander',stateUntil:0,rare:false});
 }
 // Rare beacon-sensitive native glider: dormant and concealed until the survey beacon is activated.
 const rareGlider=new THREE.Group(),rareShell=mat(0x5c9fc0,.32,.35),rareGlow=new THREE.MeshBasicMaterial({color:0xb5fff0});
@@ -495,7 +512,7 @@ const rareCore=prop(rareGlider,new THREE.SphereGeometry(.12,14,12),rareGlow,0,.7
 const rareWings=[];
 for(const side of [-1,1]){const wing=prop(rareGlider,new THREE.SphereGeometry(.34,14,10),rareShell,side*.34,.82,-.03,[1.35,.12,.7]);wing.rotation.z=side*.22;rareWings.push(wing);const feeler=prop(rareGlider,new THREE.ConeGeometry(.045,.42,8),rareShell,side*.13,1.08,.18);feeler.rotation.z=side*-.4}
 rareGlider.position.set(surfaceCenter.x+13,1.2,surfaceCenter.z-40);rareGlider.visible=false;planetSurface.add(rareGlider);
-wildlifeActors.push({group:rareGlider,body:rareBody,head:rareCore,tail:rareWings[0],wings:rareWings,homeX:surfaceCenter.x+13,homeZ:surfaceCenter.z-40,phase:5.7,seen:false,fleeUntil:0,state:'rest',stateUntil:0,rare:true});
+wildlifeActors.push({group:rareGlider,body:rareBody,head:rareCore,tail:rareWings[0],wings:rareWings,homeX:surfaceCenter.x+13,homeZ:surfaceCenter.z-40,phase:5.7,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:.82,curiosity:.96,state:'rest',stateUntil:0,rare:true});
 // BUILD 29 • Ecological trail: a small set of ground-hugging impressions leads to a scanable clue.
 const ecologyTrace=new THREE.Group();ecologyTrace.position.set(surfaceCenter.x-14,0,surfaceCenter.z-15);planetSurface.add(ecologyTrace);
 const traceMat=new THREE.MeshStandardMaterial({color:0x536b70,roughness:.96,transparent:true,opacity:.68});
@@ -717,7 +734,13 @@ const awayTeamChatLines=[
 ];
 function startAwayTeamConversation(){
  if(awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return;
- const pair=awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
+ const resonatorMemory=awayTeam.some(m=>crewHasMemory(m,'resonator',120));
+ const wildlifeMemory=awayTeam.some(m=>crewHasMemory(m,'wildlife',100));
+ const pair=resonatorMemory
+  ?[{who:'Chief Engineer Sol',id:'sol',text:'I keep hearing that resonator in my head. The signal felt less like a machine starting up and more like something answering us.'},{who:'Tavi the Botanist',id:'tavi',text:'That is what stayed with me too. It did not feel empty out here. It felt as though the planet was listening.'}]
+  :wildlifeMemory
+   ?[{who:'Tavi the Botanist',id:'tavi',text:'I wonder whether that little creature remembers us. It watched us long after it could have run.'},{who:'Chief Engineer Sol',id:'sol',text:'Could be recognition, or curiosity. Either way, I am glad we gave it room.'}]
+   :awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
  awayTeamChatBusy=true;let index=0;
  const next=()=>{
   if(index>=pair.length){awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});awayTeamChatBusy=false;awayTeamChatNext=performance.now()/1000+34+Math.random()*26;return}
@@ -747,7 +770,7 @@ function chooseDialogue(next,spokenReply=''){
 }
 function closeDialogue(){dialogueSpeechToken++;if('speechSynthesis' in window)window.speechSynthesis.cancel();activeDialogue=null;if(activeDialogueActor)activeDialogueActor.talking=false;activeDialogueActor=null;document.getElementById('dialogueOverlay').style.display='none';setAmbientArea(true)}
 
-function interact(){if(!controls.isLocked&&!mobileActive)return;ray.setFromCamera(new THREE.Vector2(0,0),camera);let hits=ray.intersectObjects(scene.children,true);let hit=hits.find(h=>h.distance<6.2&&!playerAvatar.getObjectById(h.object.id));if(!hit)return;let actionObj=hit.object;while(actionObj&&!actionObj.userData?.action)actionObj=actionObj.parent;if(actionObj?.userData?.action){let a=actionObj.userData; if(a.action==='portal'){teleportTo(a.target,a.x,a.z);return} if(a.action==='character'){openGamePanel('CHARACTER');return} if(a.action==='mocap'){openGamePanel('MOCAP');return} if(a.action==='alienCrew'){const ids={AETHERI:'neris',VEYARI:'vael',LUMINARI:actionObj.userData.name?.includes('Seyra')?'seyra':'oruun'};openDialogue(ids[actionObj.userData.species]||'vael');return} if(a.action==='landingConsole'){teleportTo('PLANET SURFACE',surfaceCenter.x, surfaceCenter.z-2);return}if(a.action==='planetEcho'){if(planetData.ancientEchoHeard){toast('The resonator has already shared its signal. The recording is in your field journal.');return}planetData.ancientEchoHeard=true;resonanceOrbMat.emissiveIntensity=.32;resonanceRingMat.opacity=.18;playCinematicCue('discovery');const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3());awayTeam.forEach((member,i)=>{member.resonanceObserveUntil=clock.elapsedTime+36;member.aiNextDecision=clock.elapsedTime+.5;member.aiMode='resonator-study';member.aiTargetX=siteWorld.x+(i===0?-3:3);member.aiTargetZ=siteWorld.z+2.2;member.bioObserveUntil=0;member.bioObserveTarget=null;});toast('Sol and Tavi are coming to investigate the signal');reward('Ancient resonator awakened • A distant world-song recorded',42,24);setPlanetHUD(true);updateUI();return}if(a.action==='planetTrace'){if(planetData.ecologicalTracesObserved){toast('The unusual tracks are already documented in your field journal.');return}planetData.ecologicalTracesObserved=true;reward('Unfamiliar ecological tracks documented • A new clue entered in your field journal',10,6);updateUI();return}if(a.action==='planetSample'){const id=a.sampleId;if(!sampleNodes[id]||sampleNodes[id].userData.collected){toast('This mineral deposit has already been sampled.');return}sampleNodes[id].userData.collected=true;planetData.sampleIds=Array.from(new Set([...(planetData.sampleIds||[]),id]));planetData.samples=Math.min(3,planetData.samples+1);sampleNodes[id].visible=false;reward('Luminous mineral secured • Sample '+planetData.samples+' / 3',18,12);setPlanetHUD(true);return}if(a.action==='planetFlora'){if(planetData.floraScanned){toast('Native flora scan already stored in your field journal.');return}planetData.floraScanned=true;flora.material.emissiveIntensity=.95;reward('Bioluminescent lifeform documented',35,20);setPlanetHUD(true);return}if(a.action==='planetBeacon'){if(planetData.beaconActive){toast('Survey beacon is already transmitting.');return}planetData.beaconActive=true;rareGlider.visible=true;playCinematicCue('beacon');beacon.material=mat(0x72d8c9,.25,.35);beaconOrb.material=new THREE.MeshBasicMaterial({color:0xa3ffe5});reward('Planetary survey beacon activated',45,30);setPlanetHUD(true);return}if(a.action==='shuttleTerminal'){teleportTo('OBSERVATION DECK',0,-114);return}if(a.action==='planetScan'){if(!planetScanned){planetScanned=true;playCinematicCue('discovery');reward('Observation scan complete • A new world entered in the atlas',45,30)}else toast('Planetary survey already archived in the ship atlas.');updateUI();return} if(a.action==='engineer'){openDialogue('sol');return} if(a.action==='repairPanel'){let id=a.panelId;if(repaired[id]){toast('Power relay '+(id+1)+' is stable.');return}repaired[id]=true;skills.engineering=Math.min(5,skills.engineering+1);reward('Power relay restored • Engineering practice +1',30,18);if(repaired.every(Boolean)){questStage=Math.max(questStage,3);skillPoints+=1;toast('ENGINEERING CERTIFICATION READY • +1 skill point');}updateUI();return} if(a.action==='chef'){openDialogue('mira');return} if(a.action==='meal'){toast('You enjoy a warm crew meal. Energy restored!');return} if(a.action==='arcade'){openArcadeGame();return} if(a.action==='gamer'){openDialogue('juno');return} if(a.action==='cat'){if(!sideQuest.cat){sideQuest.cat=true;reward('You found the missing cat! Its owner will be thrilled.',35,20)}else toast('The cat purrs and curls up among the plants.');return} if(a.action==='garden'){openDialogue('tavi');return} if(a.action==='botanist'){openDialogue('tavi');return} if(a.action==='log'){sideQuest.log=true;toast('Crew message: “If you need a quiet place, watch the stars from the observation deck.”');return}}let targetWaste=waste.find(w=>w===hit.object.parent||w.children.includes(hit.object));if(targetWaste){if(collected>=4)return;scene.remove(targetWaste);waste.splice(waste.indexOf(targetWaste),1);collected++;xp+=10;credits+=3;updateUI();toast('Waste collected  •  +10 XP  •  +3 credits');return}if(hit.object===supervisor.children[0]||supervisor.children.includes(hit.object)||hit.object.parent===supervisor){if(collected<4){openDialogue('supervisor');return}questStage=Math.max(questStage,1);xp+=25;credits+=20;updateUI();openDialogue('supervisor');return}if(hit.point.z<-29&&camera.position.z<-23){questStage=2;if(!planetScanned){planetScanned=true;reward('First planetary scan logged • Discovery recorded',35,20)}else toast('Planetary scan archived. A new world awaits beyond the glass.');updateUI();}}
+function interact(){if(!controls.isLocked&&!mobileActive)return;ray.setFromCamera(new THREE.Vector2(0,0),camera);let hits=ray.intersectObjects(scene.children,true);let hit=hits.find(h=>h.distance<6.2&&!playerAvatar.getObjectById(h.object.id));if(!hit)return;let actionObj=hit.object;while(actionObj&&!actionObj.userData?.action)actionObj=actionObj.parent;if(actionObj?.userData?.action){let a=actionObj.userData; if(a.action==='portal'){teleportTo(a.target,a.x,a.z);return} if(a.action==='character'){openGamePanel('CHARACTER');return} if(a.action==='mocap'){openGamePanel('MOCAP');return} if(a.action==='alienCrew'){const ids={AETHERI:'neris',VEYARI:'vael',LUMINARI:actionObj.userData.name?.includes('Seyra')?'seyra':'oruun'};openDialogue(ids[actionObj.userData.species]||'vael');return} if(a.action==='landingConsole'){teleportTo('PLANET SURFACE',surfaceCenter.x, surfaceCenter.z-2);return}if(a.action==='planetEcho'){if(planetData.ancientEchoHeard){toast('The resonator has already shared its signal. The recording is in your field journal.');return}planetData.ancientEchoHeard=true;resonanceOrbMat.emissiveIntensity=.32;resonanceRingMat.opacity=.18;playCinematicCue('discovery');const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3());awayTeam.forEach((member,i)=>{member.resonanceObserveUntil=clock.elapsedTime+36;rememberCrew(member,'resonator','ancient signal');member.aiNextDecision=clock.elapsedTime+.5;member.aiMode='resonator-study';member.aiTargetX=siteWorld.x+(i===0?-3:3);member.aiTargetZ=siteWorld.z+2.2;member.bioObserveUntil=0;member.bioObserveTarget=null;});toast('Sol and Tavi are coming to investigate the signal');reward('Ancient resonator awakened • A distant world-song recorded',42,24);setPlanetHUD(true);updateUI();return}if(a.action==='planetTrace'){if(planetData.ecologicalTracesObserved){toast('The unusual tracks are already documented in your field journal.');return}planetData.ecologicalTracesObserved=true;reward('Unfamiliar ecological tracks documented • A new clue entered in your field journal',10,6);updateUI();return}if(a.action==='planetSample'){const id=a.sampleId;if(!sampleNodes[id]||sampleNodes[id].userData.collected){toast('This mineral deposit has already been sampled.');return}sampleNodes[id].userData.collected=true;planetData.sampleIds=Array.from(new Set([...(planetData.sampleIds||[]),id]));planetData.samples=Math.min(3,planetData.samples+1);sampleNodes[id].visible=false;reward('Luminous mineral secured • Sample '+planetData.samples+' / 3',18,12);setPlanetHUD(true);return}if(a.action==='planetFlora'){if(planetData.floraScanned){toast('Native flora scan already stored in your field journal.');return}planetData.floraScanned=true;flora.material.emissiveIntensity=.95;reward('Bioluminescent lifeform documented',35,20);setPlanetHUD(true);return}if(a.action==='planetBeacon'){if(planetData.beaconActive){toast('Survey beacon is already transmitting.');return}planetData.beaconActive=true;rareGlider.visible=true;playCinematicCue('beacon');beacon.material=mat(0x72d8c9,.25,.35);beaconOrb.material=new THREE.MeshBasicMaterial({color:0xa3ffe5});reward('Planetary survey beacon activated',45,30);setPlanetHUD(true);return}if(a.action==='shuttleTerminal'){teleportTo('OBSERVATION DECK',0,-114);return}if(a.action==='planetScan'){if(!planetScanned){planetScanned=true;playCinematicCue('discovery');reward('Observation scan complete • A new world entered in the atlas',45,30)}else toast('Planetary survey already archived in the ship atlas.');updateUI();return} if(a.action==='engineer'){openDialogue('sol');return} if(a.action==='repairPanel'){let id=a.panelId;if(repaired[id]){toast('Power relay '+(id+1)+' is stable.');return}repaired[id]=true;skills.engineering=Math.min(5,skills.engineering+1);reward('Power relay restored • Engineering practice +1',30,18);if(repaired.every(Boolean)){questStage=Math.max(questStage,3);skillPoints+=1;toast('ENGINEERING CERTIFICATION READY • +1 skill point');}updateUI();return} if(a.action==='chef'){openDialogue('mira');return} if(a.action==='meal'){toast('You enjoy a warm crew meal. Energy restored!');return} if(a.action==='arcade'){openArcadeGame();return} if(a.action==='gamer'){openDialogue('juno');return} if(a.action==='cat'){if(!sideQuest.cat){sideQuest.cat=true;reward('You found the missing cat! Its owner will be thrilled.',35,20)}else toast('The cat purrs and curls up among the plants.');return} if(a.action==='garden'){openDialogue('tavi');return} if(a.action==='botanist'){openDialogue('tavi');return} if(a.action==='log'){sideQuest.log=true;toast('Crew message: “If you need a quiet place, watch the stars from the observation deck.”');return}}let targetWaste=waste.find(w=>w===hit.object.parent||w.children.includes(hit.object));if(targetWaste){if(collected>=4)return;scene.remove(targetWaste);waste.splice(waste.indexOf(targetWaste),1);collected++;xp+=10;credits+=3;updateUI();toast('Waste collected  •  +10 XP  •  +3 credits');return}if(hit.object===supervisor.children[0]||supervisor.children.includes(hit.object)||hit.object.parent===supervisor){if(collected<4){openDialogue('supervisor');return}questStage=Math.max(questStage,1);xp+=25;credits+=20;updateUI();openDialogue('supervisor');return}if(hit.point.z<-29&&camera.position.z<-23){questStage=2;if(!planetScanned){planetScanned=true;reward('First planetary scan logged • Discovery recorded',35,20)}else toast('Planetary scan archived. A new world awaits beyond the glass.');updateUI();}}
 window.addEventListener('keydown',e=>{if(e.code==='KeyE')interact()});
 let move={};let mobileActive=false;let joyVector={x:0,y:0};let joyPointer=null;const joy=document.getElementById('joystick'),joyKnob=document.getElementById('joyKnob');
 window.addEventListener('keydown',e=>move[e.code]=true);window.addEventListener('keyup',e=>move[e.code]=false);
@@ -785,7 +808,7 @@ window.playMocap=function(id){const clip=mocapClips[id];if(!clip)return;const re
 const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const clock=new THREE.Clock();let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,cameraCollisionDistance=0;function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const elapsed=clock.elapsedTime;const planetWind=currentArea==='PLANET SURFACE';
-if(planetWind&&elapsed>=stormNextAt&&!stormActive){stormActive=true;stormEndsAt=elapsed+15;stormNextAt=elapsed+62;stormCount++;stormParticles.visible=true;if(!planetData.stormsObserved){planetData.stormsObserved=true;updateUI()}if(elapsed-stormNoticeAt>20){toast('ION-DUST SQUALL APPROACHING • Visibility reduced');stormNoticeAt=elapsed}}
+if(planetWind&&elapsed>=stormNextAt&&!stormActive){stormActive=true;awayTeam.forEach(member=>rememberCrew(member,'storm','ion-dust squall'));stormEndsAt=elapsed+15;stormNextAt=elapsed+62;stormCount++;stormParticles.visible=true;if(!planetData.stormsObserved){planetData.stormsObserved=true;updateUI()}if(elapsed-stormNoticeAt>20){toast('ION-DUST SQUALL APPROACHING • Visibility reduced');stormNoticeAt=elapsed}}
 if(stormActive&&elapsed>=stormEndsAt){stormActive=false;stormParticles.visible=false;toast('Planetary squall has passed • skies clearing')}
 if(stormParticles.visible){const attr=stormGeometry.attributes.position;for(let i=0;i<stormParticleCount;i++){const k=i*3;stormPositions[k]+=dt*(1.1+windGust*2.2);stormPositions[k+1]+=Math.sin(elapsed*.7+i)*dt*.12;stormPositions[k+2]+=dt*(.35+windGust*.8);if(stormPositions[k]>surfaceCenter.x+48)stormPositions[k]=surfaceCenter.x-48;if(stormPositions[k+2]>surfaceCenter.z+48)stormPositions[k+2]=surfaceCenter.z-48}attr.needsUpdate=true;stormMaterial.opacity=stormActive?.34:0}
 if(scene.fog){const targetDensity=planetWind?(stormActive?.027:.012):.012;scene.fog.density=THREE.MathUtils.damp(scene.fog.density,targetDensity,stormActive?1.6:1.1,dt);const targetFog=planetWind&&stormActive?new THREE.Color(0x796c68):new THREE.Color(0x111d32);scene.fog.color.lerp(targetFog,1-Math.exp(-dt*1.1))}if(elapsed>=windNextUpdate){windNextUpdate=elapsed+.32;windGust=THREE.MathUtils.clamp(.52+.27*Math.sin(elapsed*.31)+.18*Math.sin(elapsed*.83+1.4),.08,1);if(worldAudioOn&&windGain){const base=planetWind?.34:.0001;windGain.gain.setTargetAtTime(planetWind?base*(.68+.52*windGust):base,worldAudio.currentTime,.42)}}// Native plants flex with the same gust field that drives the planetary ambience.
@@ -814,9 +837,11 @@ for(const animal of wildlifeActors){
    if(!planetData.rareWildlifeSeen){planetData.rareWildlifeSeen=true;reward('Rare lifeform discovered • The Lumenwing entered your field journal',30,22)}
   }else if(!planetData.wildlifeSeen){planetData.wildlifeSeen=true;reward('A native lifeform has been documented • Field journal updated',12,8)}
  }
- const alert=dist<8.5&&dist>=4.2;
- if(dist<4.2)animal.fleeUntil=elapsed+1.8;
- if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil){
+ const fearRadius=3.05+(animal.boldness||.5)*1.25;
+ const alert=dist<fearRadius+3.2&&dist>=fearRadius;
+ if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee'}
+ if(animal.memoryThreatUntil>elapsed&&dist<9&&elapsed>=animal.fleeUntil){animal.state='alert';animal.stateUntil=elapsed+.9}
+ if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
   const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
   animal.state=drinkWindow?'drink':['wander','graze','rest'][cycle];animal.stateUntil=elapsed+(drinkWindow?3.2:2.5+(animal.phase%1)*2);
@@ -864,6 +889,32 @@ if(currentArea==='PLANET SURFACE'){
   const followX=px+Math.cos(yaw)*member.offsetX+Math.sin(yaw)*member.offsetZ;
   const followZ=pz-Math.sin(yaw)*member.offsetX+Math.cos(yaw)*member.offsetZ;
   const doingFieldwork=!!member.fieldTaskTarget;
+  // Personality-weighted utility evaluation, refreshed on staggered decision beats.
+  const mind=member.mind,otherCrew=awayTeam.find(candidate=>candidate!==member&&candidate.model.visible);
+  const crewGap=otherCrew?member.model.position.distanceTo(otherCrew.model.position):Infinity;
+  const nearbyLife=wildlifeActors.reduce((best,animal)=>{if(!animal.group.visible||(animal.rare&&!planetData.beaconActive))return best;return Math.min(best,member.model.position.distanceTo(animal.group.position))},Infinity);
+  if(mind&&elapsed>=mind.nextDecision){
+   const calm=!stormActive;
+   const hasInterest=member.role==='ENGINEER'
+    ?sampleNodes.some(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<17)
+    :(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<17)||(!planetData.ecologicalTracesObserved&&member.model.position.distanceTo(traceBeacon.getWorldPosition(new THREE.Vector3()))<17);
+   const scores={
+    follow:THREE.MathUtils.clamp((playerDist-6)/9,0,1)*(.55+mind.caution*.35),
+    investigate:hasInterest?.48+mind.curiosity*.42:0,
+    socialize:otherCrew&&crewGap<7.5&&crewGap>2.2&&playerDist<10.5?mind.sociability*(.48+mind.bond*.22):0,
+    observe:nearbyLife<9?mind.curiosity*(.24+(9-nearbyLife)*.055):0,
+    wander:calm?.2+mind.curiosity*.16:.04
+   };
+   let bestIntent='wander',bestScore=-1;
+   for(const [intent,score] of Object.entries(scores))if(score>bestScore){bestIntent=intent;bestScore=score}
+   mind.intent=bestIntent;mind.nextDecision=elapsed+1.35+member.phase*.12;
+   if(stormActive)mind.mood='uneasy';
+   else if(mind.mood==='uneasy')mind.mood='relieved';
+   else if(bestIntent==='investigate')mind.mood='curious';
+   else if(bestIntent==='socialize')mind.mood='warm';
+   else if(bestIntent==='observe')mind.mood='wonder';
+   else if(bestIntent==='wander'&&mind.mood==='focused')mind.mood='content';
+  }
   // Specialists independently notice nearby work instead of waiting for the captain to lead them there.
   let interest=null;
   if(!doingFieldwork&&member.role==='ENGINEER'){
@@ -875,7 +926,7 @@ if(currentArea==='PLANET SURFACE'){
    if(!planetData.floraScanned&&floraDistance<17)interest=flora;
    else if(!planetData.ecologicalTracesObserved&&traceDistance<17)interest=traceBeacon;
   }
-  if(interest&&playerDist<12){
+  if(interest&&playerDist<12&&(!mind||mind.intent==='investigate')){
    // Resolve nested discoveries in world space; the trail beacon is parented under ecologyTrace.
    const interestWorld=interest.getWorldPosition(new THREE.Vector3());
    const ix=interestWorld.x-member.model.position.x,iz=interestWorld.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
@@ -893,6 +944,7 @@ if(currentArea==='PLANET SURFACE'){
    }
    if(observation){
     member.bioObserveTarget=observation;member.bioObserveUntil=elapsed+3.8;
+    rememberCrew(member,'wildlife',observation.rare?'lumenwing':'native life');
     member.bioObserveNext=elapsed+22+Math.random()*12;
     member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
     toast(member.name+' is observing native wildlife');
@@ -926,6 +978,16 @@ if(currentArea==='PLANET SURFACE'){
     member.aiIdleUntil=elapsed+1.1+Math.random()*1.4;
    }
   }
+  // Social intent becomes visible body language, not a UI notification.
+  if(!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&mind?.intent==='socialize'&&otherCrew&&crewGap<7.5&&playerDist<10.5){
+   member.aiMode='crew-social';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
+   const toward=Math.atan2(otherCrew.model.position.x-member.model.position.x,otherCrew.model.position.z-member.model.position.z);
+   member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,toward,2.1,dt);
+   const socialBeat=Math.sin(elapsed*1.8+member.phase);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.18+socialBeat*.13,2.2,dt);
+   if(member.actor.head)member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,.12+socialBeat*.08,2,dt);
+   if(elapsed-(mind.lastSocialAt||0)>18){mind.lastSocialAt=elapsed;mind.bond=Math.min(1,mind.bond+.008)}
+  }
   const tx=doingFieldwork?member.model.position.x:member.aiTargetX;
   const tz=doingFieldwork?member.model.position.z:member.aiTargetZ;
   const dx=tx-member.model.position.x,dz=tz-member.model.position.z,dist=Math.hypot(dx,dz);
@@ -957,6 +1019,14 @@ if(currentArea==='PLANET SURFACE'){
    if(shelterPose&&member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.14,2.8,dt);
    if(member.actor.head){member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,Math.sin(idle*.48+member.phase)*.12,1.6,dt);member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,Math.sin(idle*.8)*.025,1.5,dt)}
    member.model.position.y=.015+Math.sin(idle*1.6)*.012;
+  }
+  if(!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&mind?.intent==='socialize'&&otherCrew&&crewGap<7.5&&playerDist<10.5){
+   const toward=Math.atan2(otherCrew.model.position.x-member.model.position.x,otherCrew.model.position.z-member.model.position.z);
+   member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,toward,2.1,dt);
+   const socialBeat=Math.sin(elapsed*1.8+member.phase);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.2+socialBeat*.14,2.4,dt);
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.12-socialBeat*.08,2.1,dt);
+   if(member.actor.head)member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,.14+socialBeat*.06,2,dt);
   }
   if(member.resonanceObserveUntil>elapsed&&!stormActive){
    const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3()),dx=siteWorld.x-member.model.position.x,dz=siteWorld.z-member.model.position.z;
@@ -1002,6 +1072,7 @@ if(currentArea==='PLANET SURFACE'){
    }
    if(candidate&&!member.fieldTaskTarget){
     member.fieldTaskTarget=candidate;member.fieldTaskKind=kind;member.fieldTaskStarted=elapsed;
+    rememberCrew(member,'discovery',kind);
     toast(member.name+' is investigating a nearby discovery');
    }
    if(member.fieldTaskTarget){
