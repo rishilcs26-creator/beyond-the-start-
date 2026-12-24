@@ -911,19 +911,25 @@ for(const animal of wildlifeActors){
  if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
   const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
-  animal.state=drinkWindow?'drink':['wander','graze','rest'][cycle];animal.stateUntil=elapsed+(drinkWindow?3.2:2.5+(animal.phase%1)*2);
+  // Curious, bolder creatures occasionally inspect a calm visitor; shy ones keep their distance.
+  const inspectWindow=!stormActive&&dist>fearRadius+1.35&&dist<10.5&&(animal.curiosity||0)>.62&&(animal.boldness||0)>.42&&elapsed-(animal.lastInspectAt||-99)>18+animal.phase*2;
+  animal.state=drinkWindow?'drink':inspectWindow?'inspect':['wander','graze','rest'][cycle];
+  animal.stateUntil=elapsed+(drinkWindow?3.2:inspectWindow?2.8:2.5+(animal.phase%1)*2);
+  if(inspectWindow)animal.lastInspectAt=elapsed;
  }
  if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
  let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
  if(animal.state==='graze'&&elapsed>=animal.fleeUntil){tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}
  if(animal.state==='drink'&&elapsed>=animal.fleeUntil){tx=oasisX+Math.sin(animal.phase)*1.7;tz=oasisZ+Math.cos(animal.phase)*1.7}
+ if(animal.state==='inspect'&&elapsed>=animal.fleeUntil&&dist>fearRadius+1.2){const approach=Math.min(.9,Math.max(0,dist-(fearRadius+1.2)));tx=animal.group.position.x-dx/(dist||1)*approach;tz=animal.group.position.z-dz/(dist||1)*approach}
  if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}
  animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'||animal.state==='drink'?.45:.7,dt);
  animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
- animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(dx,dz),2,dt);
+ const wildlifeFacing=animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
+ animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,wildlifeFacing,animal.state==='inspect'?1.7:2,dt);
  animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);
- animal.head.rotation.x=animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ animal.head.rotation.x=animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
  if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
  else animal.tail.rotation.z=Math.sin(elapsed*5+animal.phase)*.24;
 }
