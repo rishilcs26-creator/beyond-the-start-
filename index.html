@@ -926,7 +926,7 @@ if(currentArea==='PLANET SURFACE'){
    if(!planetData.floraScanned&&floraDistance<17)interest=flora;
    else if(!planetData.ecologicalTracesObserved&&traceDistance<17)interest=traceBeacon;
   }
-  if(interest&&playerDist<12){
+  if(interest&&playerDist<12&&(!mind||mind.intent==='investigate')){
    // Resolve nested discoveries in world space; the trail beacon is parented under ecologyTrace.
    const interestWorld=interest.getWorldPosition(new THREE.Vector3());
    const ix=interestWorld.x-member.model.position.x,iz=interestWorld.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
@@ -1019,6 +1019,14 @@ if(currentArea==='PLANET SURFACE'){
    if(shelterPose&&member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.14,2.8,dt);
    if(member.actor.head){member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,Math.sin(idle*.48+member.phase)*.12,1.6,dt);member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,Math.sin(idle*.8)*.025,1.5,dt)}
    member.model.position.y=.015+Math.sin(idle*1.6)*.012;
+  }
+  if(!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&mind?.intent==='socialize'&&otherCrew&&crewGap<7.5&&playerDist<10.5){
+   const toward=Math.atan2(otherCrew.model.position.x-member.model.position.x,otherCrew.model.position.z-member.model.position.z);
+   member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,toward,2.1,dt);
+   const socialBeat=Math.sin(elapsed*1.8+member.phase);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.2+socialBeat*.14,2.4,dt);
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.12-socialBeat*.08,2.1,dt);
+   if(member.actor.head)member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,.14+socialBeat*.06,2,dt);
   }
   if(member.resonanceObserveUntil>elapsed&&!stormActive){
    const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3()),dx=siteWorld.x-member.model.position.x,dz=siteWorld.z-member.model.position.z;
