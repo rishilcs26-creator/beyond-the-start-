@@ -578,7 +578,8 @@ const planetWorldDefaults=JSON.parse(JSON.stringify(planetData));
 function saveCurrentWorldProfile(){
  const index=Number(planetData.currentWorldIndex);
  if(!Number.isInteger(index)||index<0||index>=50)return;
- // Capture live fauna, flora and companion-facing state before taking the destination snapshot.
+ // Capture the live clock, fauna, flora and companion-facing state before taking the destination snapshot.
+ if(planetDayCycle)planetData.dayCycle={phase:Number(planetDayCycle.phase.toFixed(5)),cycles:planetDayCycle.cycles};
  updateUI();
  const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
  const snapshot=JSON.parse(JSON.stringify(planetData));
