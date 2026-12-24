@@ -1788,7 +1788,7 @@ if(currentArea==='PLANET SURFACE'){
   }
  }
  const level=oasisHydrology.level,breath=.5+.5*Math.sin(elapsed*1.25);
- oasisBasin.scale.set(1,.0,.82+level*.18);
+ oasisBasin.scale.set(1,.82+level*.18,1);
  oasisBasin.position.y=.045+(level-.72)*.11;
  oasisWaterMat.opacity=.58+level*.29;
  oasisWaterMat.color.setHSL(.49+(.72-level)*.055,.42,.37+level*.08);
