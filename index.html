@@ -850,7 +850,7 @@ function recordDeepSpaceEncounter(entry,description){
  const labels={comet:'ICE COMET',resonance:'RESONANT STRUCTURE',nebula:'CHARGED-DUST VEIL'};
  const record={kind:entry.kind,label:labels[entry.kind]||'DEEP-SPACE PHENOMENON',description,origin:currentWorldName||'AURORA',at:new Date().toISOString()};
  deepSpaceJournal.push(record);if(deepSpaceJournal.length>12)deepSpaceJournal=deepSpaceJournal.slice(-12);
- const engineer=awayTeam.find(member=>member.role==='ENGINEER'),xenobiologist=awayTeam.find(member=>member.role==='XENOBIOLOGIST');
+ const engineer=awayTeam.find(member=>member.role==='ENGINEER'),xenobiologist=awayTeam.find(member=>member.role==='XENOECOLOGIST');
  rememberCrew(engineer,'discovery','Observed a '+record.label.toLowerCase()+' during deep-space travel.');
  rememberCrew(xenobiologist,'discovery','Shared a quiet deep-space observation: '+description);
  updateUI();
