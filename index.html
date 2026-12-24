@@ -1140,8 +1140,9 @@ function validatePortableCampaign(value){
  if(value.credits!=null&&(!Number.isFinite(Number(value.credits))||Number(value.credits)<0))return 'The credit balance is invalid.';
  if(value.xp!=null&&(!Number.isFinite(Number(value.xp))||Number(value.xp)<0))return 'The experience record is invalid.';
  if(value.deepSpaceJournal!=null&&(!Array.isArray(value.deepSpaceJournal)||value.deepSpaceJournal.length>12||value.deepSpaceJournal.some(item=>!item||!['comet','resonance','nebula'].includes(item.kind)||typeof item.description!=='string'||item.description.length>240||typeof item.origin!=='string'||item.origin.length>40||!Number.isFinite(Date.parse(item.at)))))return 'The deep-space sightings journal is malformed.';
+ if(value.planetData?.speciesEncountered!=null&&(!Array.isArray(value.planetData.speciesEncountered)||value.planetData.speciesEncountered.length>16||value.planetData.speciesEncountered.some(index=>!Number.isInteger(index)||index<0||index>31)))return 'The species encounter record is malformed.';
  if(value.planetData?.worldProfiles!=null&&(typeof value.planetData.worldProfiles!=='object'||Array.isArray(value.planetData.worldProfiles)))return 'The planetary archive is malformed.';
- if(value.planetData?.worldProfiles)for(const [key,profile] of Object.entries(value.planetData.worldProfiles)){if(!/^(?:[0-9]|[1-4][0-9])$/.test(key)||!profile||typeof profile!=='object'||Array.isArray(profile))return 'A planetary archive entry is malformed.'}
+ if(value.planetData?.worldProfiles)for(const [key,profile] of Object.entries(value.planetData.worldProfiles)){if(!/^(?:[0-9]|[1-4][0-9])$/.test(key)||!profile||typeof profile!=='object'||Array.isArray(profile))return 'A planetary archive entry is malformed.';if(profile.speciesEncountered!=null&&(!Array.isArray(profile.speciesEncountered)||profile.speciesEncountered.length>16||profile.speciesEncountered.some(index=>!Number.isInteger(index)||index<0||index>31)))return 'A planetary species encounter record is malformed.'}
  return '';
 }
 function exportPortableCampaign(){
