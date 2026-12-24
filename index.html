@@ -340,7 +340,22 @@ function rememberCaptainMoment(member,kind,detail=''){
 function startCaptainMoment(member){
  if(!member?.mind||awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return;
  const m=member.mind,now=performance.now()/1000;if(now-(m.lastCaptainMomentAt||0)<75)return;
- const lines=member.role==='ENGINEER'?[
+ const spaceMemory=[...(m.memories||[])].reverse().find(memory=>memory.event==='discovery'&&/deep-space/i.test(memory.detail||''));
+ const spaceDetail=(spaceMemory?.detail||'').toLowerCase(),spaceKind=spaceDetail.includes('comet')?'comet':spaceDetail.includes('resonant')?'resonance':spaceDetail.includes('dust veil')?'nebula':'unknown';
+ const alreadyReflected=spaceMemory&&(m.memories||[]).some(memory=>memory.event==='deep-space-reflection'&&memory.detail===spaceMemory.detail);
+ const spaceReflection=!!spaceMemory&&!alreadyReflected;
+ const spaceLines=member.role==='ENGINEER'?{
+  comet:'That comet’s path was beautiful. I keep wondering how long it has been travelling between stars.',
+  resonance:'I keep thinking about that immense ringed structure. I would love to understand how it holds its shape out there.',
+  nebula:'The dust veil scattered the starlight in a way I have never seen. I would like another look someday.',
+  unknown:'I keep thinking about what we passed out there. Space has a way of making even an engineer stop and stare.'
+ }:{
+  comet:'A little piece of ice travelling through all that dark. I wonder what worlds it has passed.',
+  resonance:'That great resonant structure felt almost like a quiet invitation. I wonder what it was built for.',
+  nebula:'The dust veil made the stars look almost alive. I wish we could have drifted beside it a little longer.',
+  unknown:'I keep thinking about that quiet moment among the stars. The universe feels alive in ways we are only beginning to notice.'
+ };
+ const ordinaryLines=member.role==='ENGINEER'?[
   'I was checking the equipment. It is good having you out here with us, Captain.',
   'I have been thinking about what we found. I would like to work through the next readings with you.',
   'No urgent faults to report. For once, I can just appreciate the view.'
@@ -349,8 +364,10 @@ function startCaptainMoment(member){
   'I hope we keep making time to listen to this world, not only catalogue it.',
   'I wanted to share this quiet moment with you. The planet feels different when we slow down.'
  ];
- const kind=m.memories.some(x=>x.event==='discovery'||x.event==='resonator')?'discovery':'welcome';
- rememberCaptainMoment(member,kind,'shared field moment');
+ const lines=spaceReflection?[spaceLines[spaceKind]]:ordinaryLines;
+ const kind=spaceReflection||m.memories.some(x=>x.event==='discovery'||x.event==='resonator')?'discovery':'welcome';
+ rememberCaptainMoment(member,kind,spaceReflection?'reflected on a deep-space sighting':'shared field moment');
+ if(spaceReflection)rememberCrew(member,'deep-space-reflection',spaceMemory.detail);
  const line=lines[Math.min(lines.length-1,Math.floor(Math.random()*lines.length))];
  if(member.actor)member.actor.talking=true;toast(member.name+': “'+line+'”');
  const utterance=new SpeechSynthesisUtterance(line),profile=dialogueVoiceProfiles[member.role==='ENGINEER'?'sol':'tavi'];
