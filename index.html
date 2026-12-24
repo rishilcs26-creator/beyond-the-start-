@@ -772,7 +772,7 @@ for(const animal of wildlifeActors){
  if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}
  animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
  animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
- animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(-dx,-dz),2,dt);
+ animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(dx,dz),2,dt);
  animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);
  animal.head.rotation.x=animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
