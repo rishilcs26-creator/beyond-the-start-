@@ -1811,7 +1811,13 @@ const petMotion=petState.mounted?Math.hypot(playerAvatar.userData.velocity?.x||0
   petHome.visible=true;petGroup.visible=true;petState.mode='rest';
   petGroup.position.set(petHome.position.x+Math.sin(elapsed*.35)*.16,0,petHome.position.z+Math.cos(elapsed*.28)*.12);
   petGroup.rotation.y=Math.sin(elapsed*.22)*.14;petBody.position.y=.58+Math.sin(elapsed*1.5)*.025;petHead.rotation.x=Math.sin(elapsed*.72)*.035;petTail.rotation.y=Math.sin(elapsed*1.4)*.12;petAntenna.position.y=1.52+Math.sin(elapsed*1.7)*.025;petHome.rotation.y=Math.sin(elapsed*.18)*.035;
- }else{petHome.visible=false;petGroup.visible=false}
+ }else{
+  petHome.visible=false;petGroup.visible=true;petState.mode='follow';
+  const shipFollowX=playerAvatar.position.x+1.25,shipFollowZ=playerAvatar.position.z+1.65;
+  petGroup.position.x=THREE.MathUtils.damp(petGroup.position.x,shipFollowX,3.2,dt);petGroup.position.z=THREE.MathUtils.damp(petGroup.position.z,shipFollowZ,3.2,dt);petGroup.position.y=0;
+  petGroup.rotation.y=THREE.MathUtils.damp(petGroup.rotation.y,Math.atan2(playerAvatar.position.x-petGroup.position.x,playerAvatar.position.z-petGroup.position.z),2.8,dt);
+  petBody.position.y=.58+Math.sin(elapsed*2.1)*.028;petHead.rotation.x=Math.sin(elapsed*.9)*.045;petTail.rotation.y=Math.sin(elapsed*1.8)*.18;petAntenna.position.y=1.52+Math.sin(elapsed*2.2)*.03;
+ }
  updatePetHud()
 }
 if(petState.mounted)playerAvatar.position.y=THREE.MathUtils.damp(playerAvatar.position.y,.96,8,dt);
