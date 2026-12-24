@@ -1060,7 +1060,7 @@ for(const animal of wildlifeActors){
    }
    if(!planetData.interspeciesObserved){planetData.interspeciesObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'interspecies recognition','observed two different native species recognise one another through distinct body-language signals');updateUI()}
   }
-  if(socialPeer&&socialDistance<2.7&&dist>fearRadius+2&&elapsed>=(animal.memoryThreatUntil||0)&&elapsed>=(animal.socialCooldownUntil||0)&&!stormActive){
+  if(socialPeer&&socialDistance<2.25+(animal.peerAffinity||.5)*.9&&dist>fearRadius+2&&elapsed>=(animal.memoryThreatUntil||0)&&elapsed>=(animal.socialCooldownUntil||0)&&!stormActive){
    animal.socialUntil=elapsed+1.65;animal.socialCooldownUntil=elapsed+11+animal.phase*1.4;
    animal.socialPeerX=socialPeer.group.position.x;animal.socialPeerZ=socialPeer.group.position.z;
    // Different roles exchange short, non-verbal reassurance signals when they meet.
