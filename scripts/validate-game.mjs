@@ -42,7 +42,7 @@ for (let index = 0; index < tags.length; index++) {
 if (modules !== 1) fail('Expected one main ES module, found ' + modules + '.');
 
 const validatorStart = html.indexOf('function validatePortableCampaign(');
-const validatorEnd = html.indexOf('\\nfunction exportPortableCampaign', validatorStart);
+const validatorEnd = html.indexOf('function exportPortableCampaign', validatorStart);
 if (validatorStart < 0 || validatorEnd < 0) fail('Portable campaign validator could not be isolated for tests.');
 else {
   const isolated = html.slice(validatorStart, validatorEnd) + '\\nglobalThis.validatePortableCampaign = validatePortableCampaign;';
