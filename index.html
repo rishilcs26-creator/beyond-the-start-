@@ -1804,6 +1804,23 @@ if(currentArea==='PLANET SURFACE'){
  if(petState.mounted){petGroup.position.x=px;petGroup.position.z=pz;petGroup.rotation.y=playerAvatar.rotation.y;playerAvatar.position.y=THREE.MathUtils.damp(playerAvatar.position.y,.96,8,dt)}
  else if(petState.swimming){const swimAngle=Math.atan2(pz-oasisZ,px-oasisX);petGroup.position.y=THREE.MathUtils.damp(petGroup.position.y,oasisY+.12,4,dt);petGroup.rotation.y=THREE.MathUtils.damp(petGroup.rotation.y,swimAngle+Math.PI/2,3,dt);petState.mode='swim';petHead.rotation.x=THREE.MathUtils.damp(petHead.rotation.x,-.12+Math.sin(elapsed*2.5)*.07,3,dt)}
  else{petGroup.position.y=THREE.MathUtils.damp(petGroup.position.y,petGroundY,8,dt)+Math.sin(elapsed*2.7)*.025;petHead.rotation.x=THREE.MathUtils.damp(petHead.rotation.x,petState.weatherShelter&&stormActive?.24:petState.resting?.32:elapsed<petState.jumpUntil?-.22:petState.mode==='play'?.2:Math.sin(elapsed*1.6)*.045,4,dt);petHead.rotation.y=THREE.MathUtils.damp(petHead.rotation.y,Math.sin(elapsed*.9)*.16,2.5,dt)}
+ // BULK 138 • Organic micro-animation layers; all meshes are created once and animated in-place.
+ const petDx=petGroup.position.x-petLifeMotion.previousX,petDz=petGroup.position.z-petLifeMotion.previousZ;
+ const petRawSpeed=Math.min(4.5,Math.hypot(petDx,petDz)/Math.max(.001,dt));petLifeMotion.smoothedSpeed=THREE.MathUtils.damp(petLifeMotion.smoothedSpeed,petRawSpeed,5,dt);
+ petLifeMotion.previousX=petGroup.position.x;petLifeMotion.previousZ=petGroup.position.z;
+ const petStride=petLifeMotion.smoothedSpeed>.18&&!petState.mounted?Math.min(1,petLifeMotion.smoothedSpeed/2.2):0;
+ const petBreath=Math.sin(elapsed*(petState.resting?1.25:2.05)+.4);
+ petBody.scale.y=.82*(1+petBreath*(petState.resting?.026:.014));petBody.scale.x=1.12*(1+Math.max(0,petBreath)*.006);
+ if(elapsed>=petLifeMotion.nextBlinkAt){petLifeMotion.blinkUntil=elapsed+.14;petLifeMotion.nextBlinkAt=elapsed+2.8+Math.random()*3.8;petLifeMotion.blinkPhase=elapsed}
+ const blink=elapsed<petLifeMotion.blinkUntil?Math.max(.12,Math.abs((elapsed-petLifeMotion.blinkPhase)/.07-1)*.88):1;
+ for(const eye of petEyes)eye.scale.y=THREE.MathUtils.damp(eye.scale.y,blink,32,dt);
+ const tailEnergy=petState.mood==='excited'||petState.mode==='play'?1.65:petState.resting?.42:1;
+ petTail.rotation.x=-.85+Math.sin(elapsed*(2.1+petStride*5))*((.08+petStride*.18)*tailEnergy);
+ petTail.rotation.y=Math.sin(elapsed*1.35+petState.curiosity*2)*(.11+petStride*.1);
+ for(let i=0;i<petFins.length;i++){const side=i===0?-1:1;petFins[i].rotation.z=side*(.04+Math.sin(elapsed*(2.4+petStride*5)+i*Math.PI)*(.08+petStride*.2));petFins[i].rotation.x=Math.sin(elapsed*1.7+i)*.08}
+ for(let i=0;i<petLimbs.length;i++){const side=i===0?-1:1;petLimbs[i].rotation.x=petStride*Math.sin(elapsed*9+i*Math.PI)*.42;petLimbs[i].rotation.z=side*(.24+Math.sin(elapsed*1.7+i)*.035)}
+ petAntenna.scale.setScalar(1+Math.sin(elapsed*3.1+(petState.curiosity*4))*.07+(petState.sensing?.12:0));
+
  if(elapsed<petState.jumpUntil&&!petState.swimming&&!petState.mounted)petGroup.position.y=petGroundY+Math.sin(Math.PI*(1-(petState.jumpUntil-elapsed)/.72))*.72;
  if(petState.swimming&&elapsed>petState.nextJumpAt){petState.nextJumpAt=elapsed+1.8;const ring=oasisRings[0];if(ring){ring.position.set(petGroup.position.x-oasisX,.09,petGroup.position.z-oasisZ);ring.scale.setScalar(.35);ring.material.opacity=.32}}
  if(petState.aquaticPlayUntil>elapsed){
