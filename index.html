@@ -915,7 +915,7 @@ if(pollinator&&elapsed>=plant.pollinationCooldown){
 }
 const pollinated=elapsed<plant.pollinatedUntil;
 plant.halo.material.color.setHex(pollinated?0xffd99a:0x8cebd9);
-plant.halo.material.opacity=(pollinated?.34:.08)+.1*(.5+.5*Math.sin(elapsed*1.25+plant.phase))+attention*.3;
+plant.halo.material.opacity=(pollinated ? .34 : .08)+.1*(.5+.5*Math.sin(elapsed*1.25+plant.phase))+attention*.3;
 plant.halo.scale.setScalar(pollinated?1.5+.12*Math.sin(elapsed*3+plant.phase):1);
 plant.pod.scale.set(.82*pulse*(pollinated?1.24:1),1.35*pulse*(pollinated?1.24:1),.82*pulse*(pollinated?1.24:1));
 if(planetWind&&dist<3.15&&elapsed>plant.sporeCooldown){plant.sporeCooldown=elapsed+5.5;for(let n=0;n<4;n++){const k=sporeCursor++%sporeCount;sporePositions[k*3]=plant.group.position.x+(Math.random()-.5)*.3;sporePositions[k*3+1]=plant.group.position.y+plant.height*.72;sporePositions[k*3+2]=plant.group.position.z+(Math.random()-.5)*.3;sporeVelocity[k].set((Math.random()-.5)*.55,.55+Math.random()*.55,(Math.random()-.5)*.55);sporeLife[k]=2.2+Math.random()*.8}if(!planetData.sporesObserved){planetData.sporesObserved=true;reward('Glowing spores observed • New planetary phenomenon recorded',8,5)}if(worldAudioOn)ambientSparkle()}}for(let i=0;i<sporeCount;i++){if(sporeLife[i]>0){sporeLife[i]-=dt;sporePositions[i*3]+=sporeVelocity[i].x*dt;sporePositions[i*3+1]+=sporeVelocity[i].y*dt;sporePositions[i*3+2]+=sporeVelocity[i].z*dt;sporeVelocity[i].y-=.18*dt;if(sporeLife[i]<=0)sporePositions[i*3+1]=-100}}sporeGeometry.attributes.position.needsUpdate=true;
