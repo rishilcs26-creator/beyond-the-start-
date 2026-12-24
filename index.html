@@ -1082,7 +1082,7 @@ for(const animal of wildlifeActors){
    if(communicationType==='alarm'&&!planetData.alarmLanguageObserved){planetData.alarmLanguageObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'wildlife alarm calls','native creatures exchanged distinct warning calls and coordinated responses across their group');updateUI()}
    if(communicationType==='family'&&!planetData.familyCallsObserved){planetData.familyCallsObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'family communication','a juvenile and its bonded guardian exchanged recognizable contact calls');updateUI()}
   }
- }
+  if(!communicationType&&elapsed>=(animal.communicationSignalUntil||0))animal.lastCommunicationType='';
  const socialActive=(animal.socialUntil||0)>elapsed&&socialPeer&&socialDistance<3.4;
  if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
   const shelterWindow=stormActive&&!animal.rare&&dist>fearRadius+2;
