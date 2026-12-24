@@ -172,7 +172,7 @@ function crewModel(x,z,shirt=0x7897a7,role='CREW',options={}){
  g.userData.appearance={skin,hair:hairMat,uniform,hairMesh,head,torso,brows,mouth};g.userData.species=species;g.userData.role=role;g.userData.department=dept;g.userData.rankPips=options.rankPips??(role==='SUPERVISOR'?3:role==='engineer'?2:1);g.position.set(x,0,z);scene.add(g);animatedNPCs.push({group:g,baseY:0,phase:Math.random()*6.28,kind:'idle',armL:g.userData.armL,armR:g.userData.armR,head:g.userData.appearance.head,mouth:g.userData.appearance.mouth,brows:g.userData.appearance.brows,talking:false});return g;
 }
 function person(x,z,shirt=0x9cbbc2){return crewModel(x,z,shirt,'SUPERVISOR')}
-const supervisor=person(-3.8, -24,0x8eabb7);supervisor.rotation.y=.25;
+const supervisor=person(-3.8, -24,0x8eabb7);supervisor.userData.name='supervisor';supervisor.rotation.y=.25;
 // STAGE 2 EXPANSION: explorable crew spaces, portals, NPCs and activities
 let currentArea='CREW CORRIDOR';
 const areaLabel=document.getElementById('areaLabel');
@@ -442,7 +442,7 @@ function speakDialogueLine(text,who='crew',done=()=>{}){
  utterance.onerror=()=>{if(token===dialogueSpeechToken){if(activeDialogueActor)activeDialogueActor.talking=false;document.getElementById('dialogueSpeaker')?.classList.remove('speaking');done()}};
  window.speechSynthesis.speak(utterance);
 }
-function toggleDialogueVoice(){dialogueVoiceOn=!dialogueVoiceOn;const b=document.getElementById('dialogueVoice');b.textContent=dialogueVoiceOn?'VOICE: ON':'VOICE: OFF';b.setAttribute('aria-pressed',String(dialogueVoiceOn));if(!dialogueVoiceOn&&'speechSynthesis' in window)window.speechSynthesis.cancel();else if(activeDialogue){const script=dialogueScripts[activeDialogue.id],node=script.nodes[activeDialogue.node];if(node)speakDialogueLine(node.text)}}
+function toggleDialogueVoice(){dialogueVoiceOn=!dialogueVoiceOn;const b=document.getElementById('dialogueVoice');b.textContent=dialogueVoiceOn?'VOICE: ON':'VOICE: OFF';b.setAttribute('aria-pressed',String(dialogueVoiceOn));if(!dialogueVoiceOn&&'speechSynthesis' in window){window.speechSynthesis.cancel();if(activeDialogueActor)activeDialogueActor.talking=false;document.getElementById('dialogueSpeaker')?.classList.remove('speaking')}else if(activeDialogue){const script=dialogueScripts[activeDialogue.id],node=script.nodes[activeDialogue.node];if(node)speakDialogueLine(node.text)}}
 function openDialogue(id){const script=dialogueScripts[id];if(!script)return;if('speechSynthesis' in window)window.speechSynthesis.cancel();activeDialogue={id,node:script.start};bindDialogueActor(id);document.getElementById('dialogueOverlay').style.display='flex';setScoreMood('tension');renderDialogue()}
 function renderDialogue(){if(!activeDialogue)return;const script=dialogueScripts[activeDialogue.id],node=script.nodes[activeDialogue.node];if(!node)return;document.getElementById('dialogueSpeaker').textContent=script.speaker;document.getElementById('dialogueScene').textContent=script.scene;document.getElementById('dialogueText').textContent=node.text;const wrap=document.getElementById('dialogueChoices');wrap.innerHTML='';node.choices.forEach(([label,next])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>chooseDialogue(next,label);wrap.appendChild(b)});speakDialogueLine(node.text,'crew')}
 function chooseDialogue(next,spokenReply=''){
