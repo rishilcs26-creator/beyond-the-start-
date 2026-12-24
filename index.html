@@ -641,9 +641,8 @@ function applyWorldProfileRuntimeState(){
  restoreSeedlings();
  const collected=new Set(planetData.sampleIds||[]);sampleNodes.forEach((node,i)=>{node.userData.collected=collected.has(i);node.visible=!node.userData.collected});
  if(planetData.ancientEchoHeard){resonanceOrbMat.emissiveIntensity=.32;resonanceRingMat.opacity=.18}else{resonanceOrbMat.emissiveIntensity=1.35;resonanceRingMat.opacity=.66}
- flora.material.emissiveIntensity=planetData.floraScanned?.95:.38;
- if(planetData.beaconActive){rareGlider.visible=true;beacon.material=mat(0x72d8c9,.25,.35);beaconOrb.material=new THREE.MeshBasicMaterial({color:0xa3ffe5})}
- else{rareGlider.visible=false;beacon.material=mat(0x4e6470,.35,.4);beaconOrb.material=new THREE.MeshBasicMaterial({color:0x8ce7ef})}
+ flora.material.emissiveIntensity=planetData.floraScanned ? .95 : .38;
+ beacon.material.color.setHex(planetData.beaconActive?0x72d8c9:0x4e6470);beacon.material.roughness=planetData.beaconActive?.25:.35;beacon.material.metalness=planetData.beaconActive?.35:.4;beaconOrb.material.color.setHex(planetData.beaconActive?0xa3ffe5:0x8ce7ef);rareGlider.visible=!!planetData.beaconActive;
  aquaticLifeCycle.restored=false;
 }
 // BUILD 47 • A quiet, optional alien-world discovery: an ancient resonator that answers the captain's approach.
