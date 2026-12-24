@@ -437,9 +437,15 @@ let resonanceCommunionUntil=0,resonanceCommunionNextAt=0,resonanceCommunionStart
 // BULK 101 • Each planetary season gives the resonator its own living colour and pulse cadence.
 const resonanceSeasonPalettes=[{ring:0x9be8dc,orb:0xb7f2df,glow:0x4abfae,inlay:0x174c50,pulse:1.05},{ring:0xffd99a,orb:0xffe7b8,glow:0xe7a34e,inlay:0x6a4522,pulse:.78},{ring:0xffad91,orb:0xffc6a2,glow:0xd96a49,inlay:0x713c31,pulse:1.32},{ring:0xb9c7ff,orb:0xd8e1ff,glow:0x879df2,inlay:0x394b88,pulse:.62}];
 let resonanceSeasonIndex=0;
+// BULK 123 • Ten reusable geological profiles give the biome families different terrain silhouettes.
+const terrainProfiles=[
+ {ridge:1,frequency:1,basin:1,detail:.7},{ridge:.62,frequency:.82,basin:1.34,detail:1.25},{ridge:1.28,frequency:1.42,basin:.78,detail:.5},{ridge:.88,frequency:.92,basin:1.08,detail:1.4},{ridge:.72,frequency:1.12,basin:1.2,detail:.8},{ridge:1.42,frequency:1.28,basin:.82,detail:1.7},{ridge:.76,frequency:.9,basin:1.22,detail:1.35},{ridge:.96,frequency:1.18,basin:.95,detail:1.1},{ridge:1.12,frequency:1.5,basin:.88,detail:.55},{ridge:.9,frequency:.72,basin:1.12,detail:1.8}
+];
+let activeTerrainProfile=terrainProfiles[0];
+function terrainHeightForProfile(x,z,p){const f=p.frequency,ridge=Math.sin(x*.105*f+z*.052*f)*.72*p.ridge+Math.cos(z*.14*f-x*.04*f)*.46*p.ridge+Math.sin((x+z)*.19*f)*.06*p.detail,basin=Math.max(0,1-Math.hypot(x*.012,z*.012)*p.basin);return ridge*basin*.72-.08}
 const terrainGeo=new THREE.PlaneGeometry(112,112,84,84);terrainGeo.rotateX(-Math.PI/2);
 const terrainPos=terrainGeo.attributes.position;
-for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i);const ridge=Math.sin(x*.105+z*.052)*.72+Math.cos(z*.14-x*.04)*.46;const basin=Math.max(0,1-Math.hypot(x*.012,z*.012));terrainPos.setY(i,ridge*basin*.72)}
+for(let i=0;i<terrainPos.count;i++)terrainPos.setY(i,terrainHeightForProfile(terrainPos.getX(i),terrainPos.getZ(i),activeTerrainProfile)+.08);
 // BUILD 24 • Layered alien regolith: height-blended mineral colours plus a lightweight procedural surface map.
 const terrainColors=[];const lowTone=new THREE.Color(0x655e70),midTone=new THREE.Color(0x917b7c),highTone=new THREE.Color(0xb7a18b);
 for(let i=0;i<terrainPos.count;i++){const h=terrainPos.getY(i),x=terrainPos.getX(i),z=terrainPos.getZ(i);const ridge=Math.max(0,Math.sin(x*.105+z*.052)*.72+Math.cos(z*.14-x*.04)*.46);const blend=THREE.MathUtils.clamp((h+.42)/.95,0,1);const col=lowTone.clone().lerp(midTone,blend).lerp(highTone,THREE.MathUtils.clamp((ridge-.72)*.32,0,.22));const mottling=.94+.06*Math.sin(x*.31+Math.sin(z*.19))*Math.cos(z*.27);terrainColors.push(col.r*mottling,col.g*mottling,col.b*mottling)}
@@ -648,7 +654,7 @@ for(const [i,p] of [[0,[-7,-20]],[1,[8,-28]],[2,[-2,-43]]].entries()){
  node.userData={action:'planetSample',label:'Collect the luminous mineral sample',sampleId:i};sampleNodes.push(node);
 }
 // BUILD 25 • Geological formations: clustered strata boulders and terrain-following regolith.
-function terrainHeightAt(tx,tz){const ridge=Math.sin(tx*.105+tz*.052)*.72+Math.cos(tz*.14-tx*.04)*.46;const basin=Math.max(0,1-Math.hypot(tx*.012,tz*.012));return ridge*basin*.72-.08}
+function terrainHeightAt(tx,tz){return terrainHeightForProfile(tx,tz,activeTerrainProfile)}
 // BUILD 44 • HIGH-FIDELITY GEOLOGY MATERIALS.
 // Add a dedicated tangent-space detail layer to the existing regolith without adding geometry or draw calls.
 const groundPixels=groundCtx.getImageData(0,0,512,512),groundNormalCanvas=document.createElement('canvas');groundNormalCanvas.width=groundNormalCanvas.height=512;
@@ -818,6 +824,12 @@ function applyWorldBiome(index){
  const biome=index%biomePalettes.length,p=biomePalettes[biome];currentWorldName=planetNames[index];
  scene.fog.density=p.atmosphere;groundMaterial.color.setHex(p.ground);terrainAccent.color.setHex(p.accent);rockMat.color.setHex(p.rock);paleRock.color.setHex(p.pale);crystalMat.color.setHex(p.crystal);crystalMat.emissive.setHex(p.crystal);surfaceDome.material.color.setHex(p.sky);planetSkyBaseColor.setHex(p.sky);stormMaterial.color.setHex(p.pale);scene.fog.color.setHex(p.fog);scene.background=new THREE.Color(p.fog);
  // Carry each world's mineral and atmospheric identity into its living shoreline and flora.
+ // Re-shape the existing 85 × 85 vertex surface in place; no replacement mesh or added draw calls.
+ activeTerrainProfile=terrainProfiles[biome];const terrainColors=terrainGeo.attributes.color,lowTerrain=new THREE.Color(p.rock),midTerrain=new THREE.Color(p.ground),highTerrain=new THREE.Color(p.pale),terrainColor=new THREE.Color();
+ for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i),height=terrainHeightForProfile(x,z,activeTerrainProfile)+.08;terrainPos.setY(i,height);const blend=THREE.MathUtils.clamp((height+.42)/.95,0,1);terrainColor.copy(lowTerrain).lerp(midTerrain,blend).lerp(highTerrain,THREE.MathUtils.clamp((height-.18)*.22,0,.2));const at=i*3;terrainColors.array[at]=terrainColor.r;terrainColors.array[at+1]=terrainColor.g;terrainColors.array[at+2]=terrainColor.b}
+ terrainPos.needsUpdate=true;terrainColors.needsUpdate=true;terrainGeo.computeVertexNormals();terrainGeo.computeBoundingSphere();
+ alienPlants.forEach(plant=>{plant.group.position.y=terrainHeightAt(plant.group.position.x-surfaceCenter.x,plant.group.position.z-surfaceCenter.z)});
+ waterOasis.position.y=terrainHeightAt(23,-13)+.035;
  const crystalTone=new THREE.Color(p.crystal),paleTone=new THREE.Color(p.pale),accentTone=new THREE.Color(p.accent);
  plantLeafMats.forEach((material,i)=>{material.color.copy(crystalTone).lerp(paleTone,i*.24);material.emissive.copy(crystalTone).multiplyScalar(.22+i*.08);});
  plantStemMat.color.copy(new THREE.Color(p.rock)).lerp(accentTone,.3);plantGlowMat.color.copy(crystalTone).lerp(new THREE.Color(0xffffff),.35);
