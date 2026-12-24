@@ -928,7 +928,7 @@ if(currentArea==='PLANET SURFACE'){
   }
   // Signature micro-routines: small, role-specific moments that happen without player input.
   // They are scheduled only while the companion is free, and reuse the existing character rig.
-  if(mind&&elapsed>=mind.habitNext&&!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&playerDist>2.8){
+  if(mind&&elapsed>=mind.habitNext&&!doingFieldwork&&!stormActive&&mind.intent!=='socialize'&&Math.hypot(member.aiTargetX-member.model.position.x,member.aiTargetZ-member.model.position.z)<.35&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&playerDist>2.8){
    mind.habitKind=member.role==='ENGINEER'?'wrist-check':'environmental-notice';
    mind.habitUntil=elapsed+(member.role==='ENGINEER'?2.7:3.4);
    mind.habitNext=elapsed+21+member.phase*1.7+Math.random()*13;
@@ -1040,7 +1040,6 @@ if(currentArea==='PLANET SURFACE'){
    if(mind?.habitUntil>elapsed){
     const beat=Math.sin(elapsed*2.1+member.phase);
     if(mind.habitKind==='wrist-check'){
-     member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,member.model.rotation.y+.035,1.2,dt);
      member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.62+beat*.035,2.8,dt);
      member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.12,2,dt);
      if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.18,2,dt);
