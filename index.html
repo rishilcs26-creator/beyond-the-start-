@@ -585,6 +585,7 @@ function restoreWorldEcologyActors(){
  for(let i=0;i<wildlifeActors.length;i++){
   const animal=wildlifeActors[i],base=wildlifeBaseProfiles[i]||{},memory=memories.find(record=>record.speciesIndex===animal.speciesIndex);
   for(const [key,value] of Object.entries(base))animal[key]=value;
+  animal.group.position.set(animal.homeX,0,animal.homeZ);animal.group.rotation.set(0,0,0);animal.group.visible=true;
   if(!memory)continue;
   animal.playerTrust=THREE.MathUtils.clamp(Number(memory.trust??base.playerTrust)||0,0,1);
   animal.playerFear=THREE.MathUtils.clamp(Number(memory.fear)||0,0,1);
@@ -637,7 +638,8 @@ function restoreWorldEcologyActors(){
  resonanceOrbMat.emissiveIntensity=planetData.ancientEchoHeard?.32:1.35;
  resonanceRingMat.opacity=planetData.ancientEchoHeard?.18:.66;
  if(typeof aquaticLifeCycle!=='undefined')aquaticLifeCycle.restored=false;
- if(typeof oasisHydrology!=='undefined'&&planetData.oasisHydrology){oasisHydrology.level=THREE.MathUtils.clamp(Number(planetData.oasisHydrology.level)||oasisHydrology.level,.38,1);oasisHydrology.visits=Math.max(0,Number(planetData.oasisHydrology.visits)||0)}
+ if(typeof stormActive!=='undefined'){stormActive=false;stormParticles.visible=false;stormMaterial.opacity=0;stormEndsAt=0;}
+ if(typeof oasisHydrology!=='undefined'){const waterRecord=planetData.oasisHydrology||{level:.72,visits:0};oasisHydrology.level=THREE.MathUtils.clamp(Number(waterRecord.level)||.72,.38,1);oasisHydrology.target=oasisHydrology.level;oasisHydrology.visits=Math.max(0,Number(waterRecord.visits)||0);oasisHydrology.phase=0;planetData.oasisHydrology={level:oasisHydrology.level,visits:oasisHydrology.visits}}
 }
 function restoreWorldProfile(index){
  const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
