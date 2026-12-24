@@ -350,6 +350,18 @@ const groundCanvas=document.createElement('canvas');groundCanvas.width=512;groun
 const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(3,3);groundTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileGPU?2:4);
 const groundMaterial=new THREE.MeshStandardMaterial({map:groundTexture,bumpMap:groundTexture,bumpScale:mobileGPU?.018:.032,roughness:.96,vertexColors:true});
 const alienGround=new THREE.Mesh(terrainGeo,groundMaterial);alienGround.position.set(surfaceCenter.x,-.08,surfaceCenter.z);alienGround.receiveShadow=true;planetSurface.add(alienGround);
+// BUILD 43 • A shallow mineral-water oasis gives native fauna a reason to gather.
+// Kept low-poly and local to the existing landing biome for mobile performance.
+const oasisX=surfaceCenter.x+23,oasisZ=surfaceCenter.z-13;
+const oasisY=Math.sin(23*.105+(-13)*.052)*.72+Math.cos((-13)*.14-23*.04)*.46;
+const waterOasis=new THREE.Group();waterOasis.position.set(oasisX,oasisY-.045,oasisZ);planetSurface.add(waterOasis);
+const oasisRimMat=mat(0x766b78,.96),oasisWaterMat=new THREE.MeshPhysicalMaterial({color:0x4f9da5,roughness:.2,metalness:.12,transparent:true,opacity:.82,clearcoat:.7});
+const oasisBasin=new THREE.Mesh(new THREE.CircleGeometry(4.15,40),oasisWaterMat);oasisBasin.rotation.x=-Math.PI/2;oasisBasin.position.y=.045;waterOasis.add(oasisBasin);
+const oasisRim=new THREE.Mesh(new THREE.TorusGeometry(4.25,.34,8,48),oasisRimMat);oasisRim.rotation.x=Math.PI/2;oasisRim.position.y=.015;waterOasis.add(oasisRim);
+const oasisRings=[];
+for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.55+i*.28,.018,5,32),new THREE.MeshBasicMaterial({color:0xb7fff0,transparent:true,opacity:.32}));ring.rotation.x=Math.PI/2;ring.position.set((i-1)*.62,.085,.18*(i%2));waterOasis.add(ring);oasisRings.push(ring)}
+for(let i=0;i<9;i++){const a=i*Math.PI*2/9,r=4.35+(i%2)*.35,rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.38+(i%3)*.12,0),oasisRimMat);rock.position.set(Math.cos(a)*r,.12,Math.sin(a)*r);rock.rotation.set(i*.31,i*.7,i*.22);waterOasis.add(rock)}
+
 const terrainAccent=mat(0x9b7c76,.98),rockMat=mat(0x514d62,.96),paleRock=mat(0xb4a18b,.94),crystalMat=new THREE.MeshStandardMaterial({color:0x75d8d1,emissive:0x1a777d,emissiveIntensity:.72,roughness:.22,metalness:.16});
 const surfaceDome=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.MeshBasicMaterial({color:0x253d59,side:THREE.BackSide}));surfaceDome.position.set(surfaceCenter.x,0,surfaceCenter.z);planetSurface.add(surfaceDome);
 const landingPad=prop(planetSurface,new THREE.CylinderGeometry(8,8.5,.34,48),mat(0x4d5865,.72,.34),surfaceCenter.x,-.03,surfaceCenter.z-9);
@@ -744,6 +756,8 @@ for(let i=0;i<windFoliage.length;i++){const leaf=windFoliage[i],phase=elapsed*.7
 // Native fauna now notices the whole away team, not only the captain.
 // A nearby companion can attract an animal's attention or cause it to retreat;
 // all reactions remain local, lightweight and smoothly damped.
+// BUILD 43 • Slow concentric ripples animate without allocating per frame.
+for(let i=0;i<oasisRings.length;i++){const ring=oasisRings[i],pulse=(elapsed*.22+i*.31)%1;ring.scale.setScalar(.72+pulse*.75);ring.material.opacity=(1-pulse)*.28}
 for(const animal of wildlifeActors){
  if(animal.rare&&!planetData.beaconActive)continue;
  let nearest={actor:playerAvatar,dx:animal.group.position.x-playerAvatar.position.x,dz:animal.group.position.z-playerAvatar.position.z,dist:Infinity};
@@ -764,18 +778,20 @@ for(const animal of wildlifeActors){
  if(dist<4.2)animal.fleeUntil=elapsed+1.8;
  if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil){
   const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
-  animal.state=['wander','graze','rest'][cycle];animal.stateUntil=elapsed+2.5+(animal.phase%1)*2;
+  const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
+  animal.state=drinkWindow?'drink':['wander','graze','rest'][cycle];animal.stateUntil=elapsed+(drinkWindow?3.2:2.5+(animal.phase%1)*2);
  }
  if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
  let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
  if(animal.state==='graze'&&elapsed>=animal.fleeUntil){tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}
+ if(animal.state==='drink'&&elapsed>=animal.fleeUntil){tx=oasisX+Math.sin(animal.phase)*1.7;tz=oasisZ+Math.cos(animal.phase)*1.7}
  if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}
- animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
+ animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'||animal.state==='drink'?.45:.7,dt);
  animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
  animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(dx,dz),2,dt);
  animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);
- animal.head.rotation.x=animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ animal.head.rotation.x=animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
  if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
  else animal.tail.rotation.z=Math.sin(elapsed*5+animal.phase)*.24;
 }
