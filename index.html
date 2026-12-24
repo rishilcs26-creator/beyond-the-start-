@@ -843,6 +843,18 @@ const biomePalettes=[
  {ground:0x9b8060,atmosphere:.013,accent:0xa88b66,rock:0x655847,pale:0xc6ad88,crystal:0xe0d19b,sky:0x514c53,fog:0x292832},
  {ground:0x77708f,atmosphere:.015,accent:0x8a77a4,rock:0x4c435d,pale:0xb2a2c2,crystal:0xc8a9ed,sky:0x39324f,fog:0x1e1a31}
 ];
+const faunaBiomeProfiles=[
+ {scale:1,boldness:1,curiosity:1,gait:1,shelter:1},
+ {scale:.94,boldness:.82,curiosity:1.24,gait:.88,shelter:1.16},
+ {scale:1.08,boldness:.72,curiosity:.86,gait:1.12,shelter:.82},
+ {scale:1.02,boldness:1.12,curiosity:1.18,gait:.92,shelter:1.2},
+ {scale:1.1,boldness:.66,curiosity:.94,gait:.78,shelter:1.34},
+ {scale:1.12,boldness:1.22,curiosity:.78,gait:1.18,shelter:.76},
+ {scale:.92,boldness:1.02,curiosity:1.3,gait:1.08,shelter:1.28},
+ {scale:1.03,boldness:.88,curiosity:1.2,gait:.94,shelter:1.08},
+ {scale:1.06,boldness:1.16,curiosity:.84,gait:1.06,shelter:.86},
+ {scale:.96,boldness:.72,curiosity:1.38,gait:1.26,shelter:1.12}
+];
 function applyWorldBiome(index){
  const biome=index%biomePalettes.length,p=biomePalettes[biome];currentWorldName=planetNames[index];
  scene.fog.density=p.atmosphere;groundMaterial.color.setHex(p.ground);terrainAccent.color.setHex(p.accent);rockMat.color.setHex(p.rock);paleRock.color.setHex(p.pale);crystalMat.color.setHex(p.crystal);crystalMat.emissive.setHex(p.crystal);surfaceDome.material.color.setHex(p.sky);planetSkyBaseColor.setHex(p.sky);stormMaterial.color.setHex(p.pale);scene.fog.color.setHex(p.fog);scene.background=new THREE.Color(p.fog);
@@ -853,6 +865,8 @@ function applyWorldBiome(index){
  terrainPos.needsUpdate=true;terrainColors.needsUpdate=true;terrainGeo.computeVertexNormals();terrainGeo.computeBoundingSphere();
  alienPlants.forEach(plant=>{plant.group.position.y=terrainHeightAt(plant.group.position.x-surfaceCenter.x,plant.group.position.z-surfaceCenter.z)});
  waterOasis.position.y=terrainHeightAt(23,-13)+.035;
+ const faunaProfile=faunaBiomeProfiles[biome],faunaBaseTone=new THREE.Color(p.crystal),faunaPaleTone=new THREE.Color(p.pale),faunaRockTone=new THREE.Color(p.rock);
+ wildlifeActors.forEach(animal=>{const species=animal.speciesIndex||0,tone=faunaBaseTone.clone().lerp(faunaPaleTone,.16+species*.2).lerp(faunaRockTone,.12);animal.group.traverse(part=>{if(part.isMesh&&part.material===animal.body.material&&part.material.color)part.material.color.copy(tone)});animal.group.scale.setScalar((species===2?.68:1)*faunaProfile.scale);animal.boldness=[.24,.68,.46][species]*faunaProfile.boldness;animal.curiosity=[.82,.52,.7][species]*faunaProfile.curiosity;animal.scanAmplitude=[.12,.055,.085][species]*faunaProfile.gait;animal.shelterAffinity=[.82,.42,.64][species]*faunaProfile.shelter;animal.lifeRoutineBias=[.18,.82,.46][species]*faunaProfile.curiosity;});
  const crystalTone=new THREE.Color(p.crystal),paleTone=new THREE.Color(p.pale),accentTone=new THREE.Color(p.accent);
  plantLeafMats.forEach((material,i)=>{material.color.copy(crystalTone).lerp(paleTone,i*.24);material.emissive.copy(crystalTone).multiplyScalar(.22+i*.08);});
  plantStemMat.color.copy(new THREE.Color(p.rock)).lerp(accentTone,.3);plantGlowMat.color.copy(crystalTone).lerp(new THREE.Color(0xffffff),.35);
