@@ -740,7 +740,45 @@ if(scene.fog){const targetDensity=planetWind?(stormActive?.027:.012):.012;scene.
 for(let i=0;i<alienPlants.length;i++){const plant=alienPlants[i],phase=elapsed*.68+alienPlants[i].phase,dx=alienPlants[i].group.position.x-playerAvatar.position.x,dz=alienPlants[i].group.position.z-playerAvatar.position.z,dist=Math.hypot(dx,dz),nearby=planetWind?THREE.MathUtils.clamp(1-(dist-1.8)/5.5,0,1):0;plant.attention=THREE.MathUtils.damp(plant.attention||0,nearby,2.4,dt);const attention=plant.attention,gust=planetWind?windGust:.12;plant.group.rotation.z=Math.sin(phase)*(.025+.105*gust)+Math.sin(phase*.7)*attention*.075;plant.group.rotation.x=Math.cos(phase*.73)*(.018+.065*gust);plant.leaves.forEach((leaf,j)=>{const side=j%2?1:-1;leaf.rotation.z=side*(.42+j*.07)+Math.sin(phase*1.25+j+plant.phase)*(.035+.11*gust)-side*attention*.16});const pulse=.88+.16*Math.sin(elapsed*1.8+plant.phase)+attention*.22;plant.pod.scale.set(.82*pulse,1.35*pulse,.82*pulse);plant.halo.material.opacity=.08+.1*(.5+.5*Math.sin(elapsed*1.25+plant.phase))+attention*.3;
 if(planetWind&&dist<3.15&&elapsed>plant.sporeCooldown){plant.sporeCooldown=elapsed+5.5;for(let n=0;n<4;n++){const k=sporeCursor++%sporeCount;sporePositions[k*3]=plant.group.position.x+(Math.random()-.5)*.3;sporePositions[k*3+1]=plant.group.position.y+plant.height*.72;sporePositions[k*3+2]=plant.group.position.z+(Math.random()-.5)*.3;sporeVelocity[k].set((Math.random()-.5)*.55,.55+Math.random()*.55,(Math.random()-.5)*.55);sporeLife[k]=2.2+Math.random()*.8}if(!planetData.sporesObserved){planetData.sporesObserved=true;reward('Glowing spores observed • New planetary phenomenon recorded',8,5)}if(worldAudioOn)ambientSparkle()}}for(let i=0;i<sporeCount;i++){if(sporeLife[i]>0){sporeLife[i]-=dt;sporePositions[i*3]+=sporeVelocity[i].x*dt;sporePositions[i*3+1]+=sporeVelocity[i].y*dt;sporePositions[i*3+2]+=sporeVelocity[i].z*dt;sporeVelocity[i].y-=.18*dt;if(sporeLife[i]<=0)sporePositions[i*3+1]=-100}}sporeGeometry.attributes.position.needsUpdate=true;
 for(let i=0;i<windFoliage.length;i++){const leaf=windFoliage[i],phase=elapsed*.72+i*1.7,gust=planetWind?windGust:windGust*.48;leaf.rotation.z=Math.sin(phase)*(.035+.085*gust);leaf.rotation.x=Math.cos(elapsed*.55+i*1.3)*(.018+.04*gust);leaf.rotation.y=Math.sin(elapsed*.24+i*.9)*.025*gust}if(worldAudioOn&&elapsed-lastAmbientCue>7){ambientSparkle();lastAmbientCue=elapsed}
-for(const animal of wildlifeActors){if(animal.rare&&!planetData.beaconActive)continue;const dx=animal.group.position.x-playerAvatar.position.x,dz=animal.group.position.z-playerAvatar.position.z,dist=Math.hypot(dx,dz);if(dist<6.8&&!animal.seen){animal.seen=true;if(animal.rare){if(!planetData.rareWildlifeSeen){planetData.rareWildlifeSeen=true;reward('Rare lifeform discovered • The Lumenwing entered your field journal',30,22)}}else if(!planetData.wildlifeSeen){planetData.wildlifeSeen=true;reward('A native lifeform has been documented • Field journal updated',12,8)}}const alert=dist<8.5&&dist>=4.2;if(dist<4.2)animal.fleeUntil=elapsed+1.8;if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil){const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;animal.state=['wander','graze','rest'][cycle];animal.stateUntil=elapsed+2.5+(animal.phase%1)*2}if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;if(animal.state==='graze'&&elapsed>=animal.fleeUntil){tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(dx,dz),2,dt);animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);animal.head.rotation.x=animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}else animal.tail.rotation.z=Math.sin(elapsed*5+animal.phase)*.24}
+// BUILD 42 • CREW-AWARE PLANETARY WILDLIFE.
+// Native fauna now notices the whole away team, not only the captain.
+// A nearby companion can attract an animal's attention or cause it to retreat;
+// all reactions remain local, lightweight and smoothly damped.
+for(const animal of wildlifeActors){
+ if(animal.rare&&!planetData.beaconActive)continue;
+ let nearest={actor:playerAvatar,dx:animal.group.position.x-playerAvatar.position.x,dz:animal.group.position.z-playerAvatar.position.z,dist:Infinity};
+ nearest.dist=Math.hypot(nearest.dx,nearest.dz);
+ for(const member of awayTeam){
+  if(!member.model.visible)continue;
+  const dx=animal.group.position.x-member.model.position.x,dz=animal.group.position.z-member.model.position.z,dist=Math.hypot(dx,dz);
+  if(dist<nearest.dist)nearest={actor:member.model,dx,dz,dist};
+ }
+ const dist=nearest.dist,dx=nearest.dx,dz=nearest.dz;
+ if(dist<6.8&&!animal.seen){
+  animal.seen=true;
+  if(animal.rare){
+   if(!planetData.rareWildlifeSeen){planetData.rareWildlifeSeen=true;reward('Rare lifeform discovered • The Lumenwing entered your field journal',30,22)}
+  }else if(!planetData.wildlifeSeen){planetData.wildlifeSeen=true;reward('A native lifeform has been documented • Field journal updated',12,8)}
+ }
+ const alert=dist<8.5&&dist>=4.2;
+ if(dist<4.2)animal.fleeUntil=elapsed+1.8;
+ if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil){
+  const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
+  animal.state=['wander','graze','rest'][cycle];animal.stateUntil=elapsed+2.5+(animal.phase%1)*2;
+ }
+ if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
+ let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
+ if(animal.state==='graze'&&elapsed>=animal.fleeUntil){tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}
+ if(elapsed<animal.fleeUntil&&dist>.001){tx=animal.group.position.x+dx/dist*3.2;tz=animal.group.position.z+dz/dist*3.2}
+ animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
+ animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:animal.state==='graze'?.45:.7,dt);
+ animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,Math.atan2(-dx,-dz),2,dt);
+ animal.group.position.y=(animal.rare?1.2:.035)+Math.sin(elapsed*(animal.rare?2.8:4)+animal.phase)*(animal.rare?.13:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
+ animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,animal.state==='rest'?.58:animal.rare?1.35:.72,2.2,dt);
+ animal.head.rotation.x=animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
+ else animal.tail.rotation.z=Math.sin(elapsed*5+animal.phase)*.24;
+}
 for(const actor of animatedNPCs){const playerNear=typeof playerAvatar!=='undefined'&&actor.group.position.distanceTo(playerAvatar.position)<5.2;actor.group.position.y=actor.baseY+Math.sin(elapsed*1.8+actor.phase)*.018+Math.sin(elapsed*.9+actor.phase)*.008;const idleSway=Math.sin(elapsed*.42+actor.phase)*.045;const lookYaw=playerNear?Math.atan2(playerAvatar.position.x-actor.group.position.x,playerAvatar.position.z-actor.group.position.z):actor.homeYaw+idleSway;actor.group.rotation.y=THREE.MathUtils.damp(actor.group.rotation.y,lookYaw,playerNear?2.8:1.7,dt);if(actor.mouth){const talk=actor.talking?(.45+.55*Math.abs(Math.sin(elapsed*17+actor.phase*2))):0;actor.mouth.scale.y=actor.talking?Math.max(.45,talk):1;actor.mouth.scale.x=actor.talking?1.08:1;}
  // BUILD 22 • Subtle facial performance: staggered blinks, attentive brows and gaze response during nearby interaction.
  const blinkWave=Math.max(0,Math.sin(elapsed*1.13+actor.blinkPhase));const blink=blinkWave>.975?Math.sin((blinkWave-.975)/.025*Math.PI):0;
