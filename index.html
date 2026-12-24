@@ -285,7 +285,7 @@ function rememberCaptainMoment(member,kind,detail=''){
 function startCaptainMoment(member){
  if(!member?.mind||awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return;
  const m=member.mind,now=performance.now()/1000;if(now-(m.lastCaptainMomentAt||0)<75)return;
- const lines=member.role==='ENGINEER'[
+ const lines=member.role==='ENGINEER'?[
   'I was checking the equipment. It is good having you out here with us, Captain.',
   'I have been thinking about what we found. I would like to work through the next readings with you.',
   'No urgent faults to report. For once, I can just appreciate the view.'
