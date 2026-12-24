@@ -741,30 +741,50 @@ if(currentArea==='PLANET SURFACE'){
   if(dist>1.05){member.model.position.x=THREE.MathUtils.damp(member.model.position.x,tx,Math.min(5,2.2+dist*.35),dt);member.model.position.z=THREE.MathUtils.damp(member.model.position.z,tz,Math.min(5,2.2+dist*.35),dt);member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),7,dt);const gait=elapsed*8+member.phase;member.actor.armL.rotation.x=Math.sin(gait)*.24;member.actor.armR.rotation.x=-Math.sin(gait)*.24;member.actor.group.userData.legL.rotation.x=-Math.sin(gait)*.28;member.actor.group.userData.legR.rotation.x=Math.sin(gait)*.28;
   }else{member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,0,8,dt);member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,0,8,dt);member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(playerAvatar.position.x-member.model.position.x,playerAvatar.position.z-member.model.position.z),2.5,dt)}
  }
- // BUILD 36 • ROLE-SPECIFIC AWAY-TEAM FIELDWORK.
- // Specialists contribute when the captain brings them within range of relevant discoveries.
+ // BUILD 37 • VISIBLE COMPANION FIELD INVESTIGATIONS.
+ // Specialists pause, face a discovery and perform a short scan before logging it.
  if(currentArea==='PLANET SURFACE'){
   for(const member of awayTeam){
    if(!member.model.visible||member.fieldTaskDone)continue;
+   let candidate=null,kind='';
    if(member.role==='ENGINEER'){
-    const deposit=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<3.6);
-    if(deposit){
-     const id=sampleNodes.indexOf(deposit);deposit.userData.collected=true;deposit.visible=false;
-     planetData.sampleIds=Array.from(new Set([...(planetData.sampleIds||[]),id]));planetData.samples=Math.min(3,planetData.samples+1);
-     member.fieldTaskDone=true;reward('Sol analysed a mineral seam • Engineering fieldwork logged',22,14);setPlanetHUD(true);
-    }
+    candidate=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<3.6)||null;
+    kind=candidate?'mineral':'';
    }else if(member.role==='XENOECOLOGIST'){
-    if(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<3.8){
-     planetData.floraScanned=true;flora.material.emissiveIntensity=.95;member.fieldTaskDone=true;
-     reward('Tavi documented the bioluminescent flora • Xenobiology report added',35,20);setPlanetHUD(true);
-    }else if(!planetData.ecologicalTracesObserved&&Math.hypot(member.model.position.x-ecologyTrace.position.x-traceBeacon.position.x,member.model.position.z-ecologyTrace.position.z-traceBeacon.position.z)<3.8){
-     planetData.ecologicalTracesObserved=true;member.fieldTaskDone=true;
-     reward('Tavi identified unfamiliar tracks • Ecological clue recorded',18,10);setPlanetHUD(true);
+    if(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<3.8){candidate=flora;kind='flora'}
+    else if(!planetData.ecologicalTracesObserved&&Math.hypot(member.model.position.x-ecologyTrace.position.x-traceBeacon.position.x,member.model.position.z-ecologyTrace.position.z-traceBeacon.position.z)<3.8){candidate=traceBeacon;kind='tracks'}
+   }
+   if(candidate&&!member.fieldTaskTarget){
+    member.fieldTaskTarget=candidate;member.fieldTaskKind=kind;member.fieldTaskStarted=elapsed;
+    toast(member.name+' is investigating a nearby discovery');
+   }
+   if(member.fieldTaskTarget){
+    const target=member.fieldTaskTarget,worldTarget=target.getWorldPosition(new THREE.Vector3());
+    const dx=worldTarget.x-member.model.position.x,dz=worldTarget.z-member.model.position.z;
+    member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),5,dt);
+    const scanPulse=.5+.5*Math.sin(elapsed*5+member.phase);
+    member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.48-scanPulse*.16,5,dt);
+    member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.62-scanPulse*.12,5,dt);
+    if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.12,4,dt);
+    if(elapsed-member.fieldTaskStarted>=2.8){
+     const completedKind=member.fieldTaskKind;
+     if(completedKind==='mineral'){
+      const id=sampleNodes.indexOf(target);target.userData.collected=true;target.visible=false;
+      planetData.sampleIds=Array.from(new Set([...(planetData.sampleIds||[]),id]));planetData.samples=Math.min(3,planetData.samples+1);
+      reward('Sol completed a mineral analysis • Engineering fieldwork logged',22,14);
+     }else if(completedKind==='flora'){
+      planetData.floraScanned=true;flora.material.emissiveIntensity=.95;
+      reward('Tavi completed a flora scan • Xenobiology report added',35,20);
+     }else if(completedKind==='tracks'){
+      planetData.ecologicalTracesObserved=true;
+      reward('Tavi completed a track analysis • Ecological clue recorded',18,10);
+     }
+     member.fieldTaskDone=true;member.fieldTaskTarget=null;member.fieldTaskKind='';setPlanetHUD(true);
     }
    }
   }
  }
-}
+
 camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x,-.18,.62);const orbitYaw=camera.rotation.y,orbitPitch=camera.rotation.x,camDistance=currentArea==='PLANET SURFACE'?6.4:5.2;const targetY=playerAvatar.position.y+1.32;cameraTarget.set(playerAvatar.position.x,targetY,playerAvatar.position.z);cameraDesired.set(playerAvatar.position.x+Math.sin(orbitYaw)*camDistance,playerAvatar.position.y+2.25+Math.sin(orbitPitch)*1.8,playerAvatar.position.z+Math.cos(orbitYaw)*camDistance);cameraDirection.subVectors(cameraDesired,cameraTarget).normalize();if(elapsed-lastCollisionCheck>.08){cameraCollisionRay.set(cameraTarget,cameraDirection);cameraCollisionRay.far=camDistance;const cameraBlocker=cameraCollisionRay.intersectObjects(scene.children,true).find(hit=>!playerAvatar.getObjectById(hit.object.id)&&hit.distance>.3);cameraCollisionDistance=cameraBlocker?Math.max(1,cameraBlocker.distance-.35):camDistance;lastCollisionCheck=elapsed}cameraDesired.copy(cameraTarget).addScaledVector(cameraDirection,Math.min(camDistance,cameraCollisionDistance||camDistance));camera.position.lerp(cameraDesired,1-Math.exp(-15*dt));camera.lookAt(cameraTarget);camera.rotation.order='YXZ';
 if(elapsed-lastHintCheck>.1){ray.setFromCamera(new THREE.Vector2(0,0),camera);let h=ray.intersectObjects(scene.children,true).find(x=>x.distance<6.2&&!playerAvatar.getObjectById(x.object.id));let show='';if(h){let obj=h.object;while(obj&&!obj.userData?.action)obj=obj.parent;if(obj?.userData?.isPlayer)obj=null;if(obj?.userData?.action)show=obj.userData.label+(mobileActive?'  •  tap ACTION':'  •  press E');else if(waste.some(w=>w===h.object.parent||w.children.includes(h.object)))show='Collect waste'+(mobileActive?'  •  tap ACTION':'  •  press E');else if(supervisor.children.includes(h.object)||h.object.parent===supervisor)show='Talk to maintenance supervisor'+(mobileActive?'  •  tap ACTION':'  •  press E');else if(camera.position.z<-23&&h.point.z<-29)show='Admire the view'+(mobileActive?'  •  tap ACTION':'  •  press E')}hint.textContent=show;hint.classList.toggle('show',!!show);lastHintCheck=elapsed}}// BUILD 20 • Continuous gameplay cinematography: speed-responsive lens and area/weather-aware exposure and lighting.
  const sprintFov=66+Math.min(4,Math.max(0,(actualSpeed-3.2)*1.15));camera.fov=THREE.MathUtils.damp(camera.fov,sprintFov,5.5,dt);camera.updateProjectionMatrix();
