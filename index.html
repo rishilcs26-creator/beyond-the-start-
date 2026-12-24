@@ -266,8 +266,8 @@ scene.remove(playerAvatar);scene.add(playerAvatar);playerAvatar.position.set(0,0
 // BUILD 34 • CAPTAIN-LED PLANETARY AWAY TEAM.
 // These companions deploy with the captain on planetary landings and stay out of the ship's opening flow.
 const awayTeam=[
- {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0},
- {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2}
+ {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0,fieldTaskDone:false},
+ {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2,fieldTaskDone:false}
 ];
 awayTeam.forEach(member=>{member.model.visible=false;member.model.userData.name=member.name;member.model.userData.awayTeam=true;const actor=animatedNPCs[animatedNPCs.length-1];actor.kind='awayTeam';actor.originX=0;actor.originZ=0;member.actor=actor;});
 
@@ -740,6 +740,29 @@ if(currentArea==='PLANET SURFACE'){
   const dx=tx-member.model.position.x,dz=tz-member.model.position.z,dist=Math.hypot(dx,dz);
   if(dist>1.05){member.model.position.x=THREE.MathUtils.damp(member.model.position.x,tx,Math.min(5,2.2+dist*.35),dt);member.model.position.z=THREE.MathUtils.damp(member.model.position.z,tz,Math.min(5,2.2+dist*.35),dt);member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),7,dt);const gait=elapsed*8+member.phase;member.actor.armL.rotation.x=Math.sin(gait)*.24;member.actor.armR.rotation.x=-Math.sin(gait)*.24;member.actor.group.userData.legL.rotation.x=-Math.sin(gait)*.28;member.actor.group.userData.legR.rotation.x=Math.sin(gait)*.28;
   }else{member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,0,8,dt);member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,0,8,dt);member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(playerAvatar.position.x-member.model.position.x,playerAvatar.position.z-member.model.position.z),2.5,dt)}
+ }
+ // BUILD 36 • ROLE-SPECIFIC AWAY-TEAM FIELDWORK.
+ // Specialists contribute when the captain brings them within range of relevant discoveries.
+ if(currentArea==='PLANET SURFACE'){
+  for(const member of awayTeam){
+   if(!member.model.visible||member.fieldTaskDone)continue;
+   if(member.role==='ENGINEER'){
+    const deposit=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<3.6);
+    if(deposit){
+     const id=sampleNodes.indexOf(deposit);deposit.userData.collected=true;deposit.visible=false;
+     planetData.sampleIds=Array.from(new Set([...(planetData.sampleIds||[]),id]));planetData.samples=Math.min(3,planetData.samples+1);
+     member.fieldTaskDone=true;reward('Sol analysed a mineral seam • Engineering fieldwork logged',22,14);setPlanetHUD(true);
+    }
+   }else if(member.role==='XENOECOLOGIST'){
+    if(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<3.8){
+     planetData.floraScanned=true;flora.material.emissiveIntensity=.95;member.fieldTaskDone=true;
+     reward('Tavi documented the bioluminescent flora • Xenobiology report added',35,20);setPlanetHUD(true);
+    }else if(!planetData.ecologicalTracesObserved&&member.model.position.distanceTo(traceBeacon.position)<3.8){
+     planetData.ecologicalTracesObserved=true;member.fieldTaskDone=true;
+     reward('Tavi identified unfamiliar tracks • Ecological clue recorded',18,10);setPlanetHUD(true);
+    }
+   }
+  }
  }
 }
 camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x,-.18,.62);const orbitYaw=camera.rotation.y,orbitPitch=camera.rotation.x,camDistance=currentArea==='PLANET SURFACE'?6.4:5.2;const targetY=playerAvatar.position.y+1.32;cameraTarget.set(playerAvatar.position.x,targetY,playerAvatar.position.z);cameraDesired.set(playerAvatar.position.x+Math.sin(orbitYaw)*camDistance,playerAvatar.position.y+2.25+Math.sin(orbitPitch)*1.8,playerAvatar.position.z+Math.cos(orbitYaw)*camDistance);cameraDirection.subVectors(cameraDesired,cameraTarget).normalize();if(elapsed-lastCollisionCheck>.08){cameraCollisionRay.set(cameraTarget,cameraDirection);cameraCollisionRay.far=camDistance;const cameraBlocker=cameraCollisionRay.intersectObjects(scene.children,true).find(hit=>!playerAvatar.getObjectById(hit.object.id)&&hit.distance>.3);cameraCollisionDistance=cameraBlocker?Math.max(1,cameraBlocker.distance-.35):camDistance;lastCollisionCheck=elapsed}cameraDesired.copy(cameraTarget).addScaledVector(cameraDirection,Math.min(camDistance,cameraCollisionDistance||camDistance));camera.position.lerp(cameraDesired,1-Math.exp(-15*dt));camera.lookAt(cameraTarget);camera.rotation.order='YXZ';
