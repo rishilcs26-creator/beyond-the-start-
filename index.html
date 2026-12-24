@@ -845,7 +845,7 @@ travelShip.position.set(0,0,42);
 // BULK 136 • A small pooled set of visible deep-space wonders; encounters are invitations, never objectives.
 const deepSpacePhenomena=[];
 let deepSpaceJournal=[];
-try{const existingSave=JSON.parse(localStorage.getItem('beyondStarsSave')||'null');if(Array.isArray(existingSave?.deepSpaceJournal))deepSpaceJournal=existingSave.deepSpaceJournal.filter(item=>item&&['comet','resonance','nebula'].includes(item.kind)&&typeof item.description==='string').slice(-12)}catch(error){}
+try{const existingSave=JSON.parse(localStorage.getItem('beyondStarsSave')||'null');if(Array.isArray(existingSave?.deepSpaceJournal))deepSpaceJournal=existingSave.deepSpaceJournal.filter(item=>item&&['comet','resonance','nebula'].includes(item.kind)&&typeof item.description==='string'&&item.description.length<=240&&typeof item.origin==='string'&&item.origin.length<=40&&Number.isFinite(Date.parse(item.at))).slice(-12).map(item=>({kind:item.kind,label:String(item.label||'DEEP-SPACE PHENOMENON').slice(0,32),description:item.description,origin:item.origin,at:new Date(item.at).toISOString()}))}catch(error){}
 function recordDeepSpaceEncounter(entry,description){
  const labels={comet:'ICE COMET',resonance:'RESONANT STRUCTURE',nebula:'CHARGED-DUST VEIL'};
  const record={kind:entry.kind,label:labels[entry.kind]||'DEEP-SPACE PHENOMENON',description,origin:currentWorldName||'AURORA',at:new Date().toISOString()};
@@ -1102,6 +1102,7 @@ function validatePortableCampaign(value){
  if(value.repaired!=null&&!Array.isArray(value.repaired))return 'The ship repair record is malformed.';
  if(value.credits!=null&&(!Number.isFinite(Number(value.credits))||Number(value.credits)<0))return 'The credit balance is invalid.';
  if(value.xp!=null&&(!Number.isFinite(Number(value.xp))||Number(value.xp)<0))return 'The experience record is invalid.';
+ if(value.deepSpaceJournal!=null&&(!Array.isArray(value.deepSpaceJournal)||value.deepSpaceJournal.length>12||value.deepSpaceJournal.some(item=>!item||!['comet','resonance','nebula'].includes(item.kind)||typeof item.description!=='string'||item.description.length>240||typeof item.origin!=='string'||item.origin.length>40||!Number.isFinite(Date.parse(item.at)))))return 'The deep-space sightings journal is malformed.';
  if(value.planetData?.worldProfiles!=null&&(typeof value.planetData.worldProfiles!=='object'||Array.isArray(value.planetData.worldProfiles)))return 'The planetary archive is malformed.';
  if(value.planetData?.worldProfiles)for(const [key,profile] of Object.entries(value.planetData.worldProfiles)){if(!/^(?:[0-9]|[1-4][0-9])$/.test(key)||!profile||typeof profile!=='object'||Array.isArray(profile))return 'A planetary archive entry is malformed.'}
  return '';
