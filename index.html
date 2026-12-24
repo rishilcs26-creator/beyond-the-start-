@@ -519,8 +519,6 @@ const planetStarMaterial=new THREE.PointsMaterial({color:0xc9e5ff,size:mobileGPU
 const planetStars=new THREE.Points(planetStarGeometry,planetStarMaterial);planetSurface.add(planetStars);
 const planetDayHemisphere=new THREE.HemisphereLight(0xb7d8f0,0x39404d,.5);planetSurface.add(planetDayHemisphere);
 const planetDayKey=new THREE.DirectionalLight(0xffd5a0,1.35);planetDayKey.position.set(surfaceCenter.x+40,46,surfaceCenter.z+12);planetSurface.add(planetDayKey);
-const planetDayCycle={phase:THREE.MathUtils.clamp(Number(planetData.dayCycle?.phase)||.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0};
-const planetNightFactor=()=>planetDayCycle.night;
 
 const landingPad=prop(planetSurface,new THREE.CylinderGeometry(8,8.5,.34,48),mat(0x4d5865,.72,.34),surfaceCenter.x,-.03,surfaceCenter.z-9);
 const padRing=prop(planetSurface,new THREE.TorusGeometry(7.5,.12,10,64),new THREE.MeshBasicMaterial({color:0xe8c18d}),surfaceCenter.x,.18,surfaceCenter.z-9);padRing.rotation.x=Math.PI/2;
@@ -556,6 +554,9 @@ for(let i=0;i<11;i++){
 }
 let planetData={samples:0,sampleIds:[],floraScanned:false,beaconActive:false,returned:false,sporesObserved:false,ecologicalTracesObserved:false,ancientEchoHeard:false,pollinationObserved:false,pollinationVisits:0,grazingObserved:false,floraRecords:[],seedlingRecords:[],seedDispersalObserved:false,predatorObserved:false,shelterObserved:false,cooperativeForagingObserved:false,socialSignalsObserved:false,familyObserved:false,protectiveObserved:false,juvenileGrowth:0,juvenileLearned:false,juvenileMatured:false,seasonalMigrationObserved:false,seasonalBloomObserved:false,foodWebObserved:false,biodiversityObserved:false,speciesSightings:[],interSpeciesBonds:[],interspeciesObserved:false,nestProgress:0,nestObserved:false,territoryObserved:false,courtshipObserved:false,alarmLanguageObserved:false,familyCallsObserved:false,waterFamilyObserved:false,shorelineObserved:false,aquaticLifeObserved:false,aquaticFeedingObserved:false,aquaticFeedingVisits:0,aquaticSpeciesSeen:[],aquaticNurseryObserved:false,aquaticFamilyVisits:0,dayCycle:{phase:.08,cycles:0}};
 planetData.aquaticSpeciesSeen=Array.isArray(planetData.aquaticSpeciesSeen)?planetData.aquaticSpeciesSeen:[];
+const planetDayCycle={phase:THREE.MathUtils.clamp(Number(planetData.dayCycle?.phase)||.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0};
+const planetNightFactor=()=>planetDayCycle.night;
+
 // BULK 72 • A small pooled seed bank: reusable geometry, bounded particles and persistent saplings.
 const seedlingPool=Array.from({length:8},(_,i)=>{const group=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.035,.24,6),plantStemMat);stem.position.y=.12;group.add(stem);for(let j=0;j<3;j++){const leaf=new THREE.Mesh(plantLeafGeo,plantLeafMats[(i+j)%plantLeafMats.length]);leaf.position.set((j-1)*.075,.2+j*.035,((j%2)*.08)-.04);leaf.scale.set(.25,.62,.2);group.add(leaf)}group.visible=false;planetSurface.add(group);return {group,active:false,species:i%4,age:0,phase:i*1.9}});
 const seedParticleCount=20,seedPositions=new Float32Array(seedParticleCount*3),seedVelocity=Array.from({length:seedParticleCount},()=>new THREE.Vector3()),seedLife=new Float32Array(seedParticleCount),seedSpecies=new Uint8Array(seedParticleCount),seedGeometry=new THREE.BufferGeometry();
