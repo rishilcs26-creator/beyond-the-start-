@@ -1001,7 +1001,7 @@ for(const animal of wildlifeActors){
  if(!animal.rare&&elapsed>=(animal.emotionCheckAt||0)){
   animal.emotionCheckAt=elapsed+3.6+(animal.phase%1)*1.4;
   const underThreat=animal.state==='flee'||animal.state==='alert'||animal.state==='protect'||(animal.memoryThreatUntil||0)>elapsed;
-  const weatherStress=stormActive&&!((animal.state==='shelter')||(animal.shelterAffinity||0)>.82);
+  const weatherStress=stormActive&&!((animal.state==='shelter')||THREE.MathUtils.clamp((animal.shelterAffinity||0)+(animal.learnedShelterAffinity||0)*.22,0,1)>.82);
   const hungerStress=(animal.hunger||0)>.72;
   const familyNearby=wildlifeActors.some(peer=>peer!==animal&&!peer.rare&&peer.familyId===animal.familyId&&Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z)<5.5);
   const safePlayer=dist>fearRadius+1.1&&dist<11&&!stormActive;
@@ -1039,7 +1039,7 @@ for(const animal of wildlifeActors){
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee';if(enteringFlee){animal.dangerMemoryX=animal.group.position.x;animal.dangerMemoryZ=animal.group.position.z;animal.dangerMemoryUntil=elapsed+42}}
  // Wildlife remembers the hunter's passing and flees away from its actual position.
  const hunterDistance=animal.rare||!skyHunter.visible?99:Math.hypot(animal.group.position.x-skyHunter.position.x,animal.group.position.z-skyHunter.position.z);
- if(hunterDistance<8.2){if(!planetData.predatorObserved){planetData.predatorObserved=true;reward('Wildlife behaviour documented • Native fauna reacted to an aerial hunter',16,10);setPlanetHUD(true);updateUI()}animal.predatorThreatUntil=elapsed+2.8;animal.fleeUntil=Math.max(animal.fleeUntil,elapsed+1.7);animal.memoryThreatUntil=Math.max(animal.memoryThreatUntil,elapsed+7+(1-(animal.boldness||.5))*4);animal.state='flee';animal.stateUntil=animal.fleeUntil;
+ if(hunterDistance<8.2+(animal.learnedAlarmResponse||0)*1.7){if(!planetData.predatorObserved){planetData.predatorObserved=true;reward('Wildlife behaviour documented • Native fauna reacted to an aerial hunter',16,10);setPlanetHUD(true);updateUI()}animal.predatorThreatUntil=elapsed+2.8;animal.fleeUntil=Math.max(animal.fleeUntil,elapsed+1.7);animal.memoryThreatUntil=Math.max(animal.memoryThreatUntil,elapsed+7+(1-(animal.boldness||.5))*4);animal.state='flee';animal.stateUntil=animal.fleeUntil;
   if(!animal.rare&&animal.groupId&&elapsed-(animal.lastPredatorSignalAt||-99)>4){animal.lastPredatorSignalAt=elapsed;animal.groupThreatX=skyHunter.position.x;animal.groupThreatZ=skyHunter.position.z;animal.groupAlarmUntil=elapsed+3.5;for(const peer of wildlifeActors){if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<15){peer.predatorThreatUntil=Math.max(peer.predatorThreatUntil||0,elapsed+2.1);peer.fleeUntil=Math.max(peer.fleeUntil||0,elapsed+1.4);peer.memoryThreatUntil=Math.max(peer.memoryThreatUntil||0,elapsed+6);peer.groupThreatX=skyHunter.position.x;peer.groupThreatZ=skyHunter.position.z;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+3);peer.state='flee'}}}
  }
  // BUILD 63 • A threat is shared once across the small native-fauna group.
@@ -1116,13 +1116,13 @@ for(const animal of wildlifeActors){
     const gap=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
     if(gap<mentorDistance&&((peer.familyId===animal.familyId&&peer.familyRole!=='juvenile')||(peer.culturalKnowledge||0)>.42)){mentor=peer;mentorDistance=gap}
    }
-   if(mentor&&animal.familyRole==='juvenile'||mentor&&mentorDistance<5.5){
+   if(mentor&&(animal.familyRole==='juvenile'||mentorDistance<5.5)){
     const learningRate=animal.familyRole==='juvenile'?.12:.055;
     animal.mentorIndex=mentor.speciesIndex;
     animal.culturalKnowledge=THREE.MathUtils.clamp((animal.culturalKnowledge||0)+learningRate*(.5+(mentor.culturalKnowledge||0)*.5),0,1);
     animal.learnedSignals=Math.min(5,Math.max(animal.learnedSignals||0,mentor.learnedSignals||0)+((mentor.communicationSignalUntil||0)>elapsed?1:0));
     animal.learnedShelterAffinity=THREE.MathUtils.damp(animal.learnedShelterAffinity||0,mentor.shelterAffinity||.5,.18,9.5);
-    animal.learnedAlarmResponse=THREE.MathUtils.damp(animal.learnedAlarmResponse||0,Math.max(mentor.learnedAlarmResponse||0,mentor.socialRole==='sentinel'?.72:.35),.2,9.5);
+    animal.learnedAlarmResponse=THREE.MathUtils.damp(animal.learnedAlarmResponse||0,Math.max(mentor.learnedAlarmResponse||0,mentor.socialRole==='sentinel'?.72:.35),.2,9.5);animal.shelterAffinity=THREE.MathUtils.damp(animal.shelterAffinity||.5,Math.max(animal.shelterAffinity||0,animal.learnedShelterAffinity),.12,9.5);
     if((mentor.forageMemoryStrength||0)>.35){
      animal.learnedForageIndex=mentor.learnedForageIndex>=0?mentor.learnedForageIndex:animal.learnedForageIndex;
      animal.favoriteForageX=THREE.MathUtils.lerp(animal.favoriteForageX||animal.homeX,mentor.favoriteForageX||mentor.homeX,learningRate);
