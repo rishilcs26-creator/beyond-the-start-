@@ -1072,6 +1072,8 @@ for(const animal of wildlifeActors){
   if(socialPeer&&socialDistance<5.8&&animal.state!=='flee'&&socialPeer.state!=='flee'&&elapsed>=(animal.lifeCheckAt||0)){
    animal.lifeCheckAt=elapsed+8.5+(animal.phase%1)*2.5;
    const sameCompanion=animal.lifeCompanionIndex===socialPeer.speciesIndex;
+   const patchCompetition=animal.state==='graze'&&socialPeer.state==='graze'&&socialDistance<2.6;
+   if(patchCompetition){animal.lifeRivalry=THREE.MathUtils.clamp((animal.lifeRivalry||0)+.025,0,1);socialPeer.lifeRivalry=THREE.MathUtils.clamp((socialPeer.lifeRivalry||0)+.018,0,1)}else{animal.lifeRivalry=THREE.MathUtils.damp(animal.lifeRivalry||0,0,.12,8)}
    if(sameCompanion){
     animal.lifeBond=THREE.MathUtils.clamp((animal.lifeBond||0)+.045,0,1);
     socialPeer.lifeBond=THREE.MathUtils.clamp((socialPeer.lifeBond||0)+.032,0,1);
@@ -1198,7 +1200,7 @@ for(const animal of wildlifeActors){
  if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
  let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
  // Individual routine signatures gently alter wandering patterns; bonded companions occasionally keep closer company.
- if(!animal.rare){const routine=animal.lifeRoutineBias||.5;tx+=Math.sin(elapsed*(.12+routine*.08)+animal.phase)*(.35+routine*.45);tz+=Math.cos(elapsed*(.1+routine*.07)+animal.phase)*(.3+(1-routine)*.4);if(animal.lifeBond>.35&&animal.lifeCompanionIndex>=0){const companion=wildlifeActors.find(peer=>peer!==animal&&!peer.rare&&peer.speciesIndex===animal.lifeCompanionIndex);if(companion&&animal.state==='wander'&&companion.state!=='flee'){tx=THREE.MathUtils.lerp(tx,companion.group.position.x,.12*animal.lifeBond);tz=THREE.MathUtils.lerp(tz,companion.group.position.z,.12*animal.lifeBond)}}}
+ if(!animal.rare){const routine=animal.lifeRoutineBias||.5;tx+=Math.sin(elapsed*(.12+routine*.08)+animal.phase)*(.35+routine*.45);tz+=Math.cos(elapsed*(.1+routine*.07)+animal.phase)*(.3+(1-routine)*.4);if(animal.lifeRivalry>.32&&socialPeer&&socialPeer.state==='graze'&&animal.state==='graze'&&socialDistance<3){const away=Math.atan2(animal.group.position.z-socialPeer.group.position.z,animal.group.position.x-socialPeer.group.position.x);tx+=Math.cos(away)*animal.lifeRivalry*.65;tz+=Math.sin(away)*animal.lifeRivalry*.65}if(animal.lifeBond>.35&&animal.lifeCompanionIndex>=0){const companion=wildlifeActors.find(peer=>peer!==animal&&!peer.rare&&peer.speciesIndex===animal.lifeCompanionIndex);if(companion&&animal.state==='wander'&&companion.state!=='flee'){tx=THREE.MathUtils.lerp(tx,companion.group.position.x,.12*animal.lifeBond);tz=THREE.MathUtils.lerp(tz,companion.group.position.z,.12*animal.lifeBond)}}}
 
  // Hungry animals sometimes return to a remembered productive patch; remembered danger gently repels them.
  if(!animal.rare&&animal.state==='wander'&&(animal.hunger||0)>.48&&(animal.forageMemoryStrength||0)>.28&&Math.sin(elapsed*.19+animal.phase)>.18){tx=THREE.MathUtils.lerp(tx,animal.favoriteForageX,.38);tz=THREE.MathUtils.lerp(tz,animal.favoriteForageZ,.38)}
