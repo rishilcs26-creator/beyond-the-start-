@@ -872,7 +872,7 @@ const mocapClips={
 let activeMocap=null,mocapMixer=null,mocapRequest=0;
 function clearMocap(){if(mocapMixer){mocapMixer.stopAllAction();mocapMixer=null}if(activeMocap){rec.group.remove(activeMocap);activeMocap.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}});activeMocap=null}}
 window.playMocap=function(id){const clip=mocapClips[id];if(!clip)return;const request=++mocapRequest;clearMocap();toast('Loading '+clip.label+'…');mocapLoader.load('./assets/mocap/'+clip.file,fbx=>{if(request!==mocapRequest)return;const bounds=new THREE.Box3().setFromObject(fbx),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const height=Math.max(size.y,.01);fbx.scale.setScalar(2.35/height);fbx.position.set(-center.x*fbx.scale.x,.3-bounds.min.y*fbx.scale.y,-7.1-center.z*fbx.scale.z);fbx.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const apply=m=>{m.transparent=true;m.opacity=.82;m.depthWrite=false;m.emissive=new THREE.Color(0x164b62);m.emissiveIntensity=.55;m.needsUpdate=true};if(Array.isArray(o.material))o.material.forEach(apply);else if(o.material)apply(o.material)}});rec.group.add(fbx);activeMocap=fbx;if(fbx.animations&&fbx.animations.length){mocapMixer=new THREE.AnimationMixer(fbx);mocapMixer.clipAction(fbx.animations[0]).reset().play()}toast(clip.label+' • hologram active')},undefined,error=>{if(request===mocapRequest)toast('Motion file missing: add '+clip.file+' to assets/mocap/')})};
-const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const clock=new THREE.Clock();let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,cameraCollisionDistance=0;function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);const elapsed=clock.elapsedTime;if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
+const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const crewWorldScratch=new THREE.Vector3();const clock=new THREE.Clock();let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,cameraCollisionDistance=0;function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);const elapsed=clock.elapsedTime;if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const planetWind=currentArea==='PLANET SURFACE';
 if(planetWind&&elapsed>=stormNextAt&&!stormActive){stormActive=true;awayTeam.forEach(member=>rememberCrew(member,'storm','ion-dust squall'));stormEndsAt=elapsed+15;stormNextAt=elapsed+62;stormCount++;stormParticles.visible=true;if(!planetData.stormsObserved){planetData.stormsObserved=true;updateUI()}if(elapsed-stormNoticeAt>20){toast('ION-DUST SQUALL APPROACHING • Visibility reduced');stormNoticeAt=elapsed}}
@@ -973,7 +973,7 @@ if(currentArea==='PLANET SURFACE'){
    const calm=!stormActive;
    const hasInterest=member.role==='ENGINEER'
     ?sampleNodes.some(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<17)
-    :(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<17)||(!planetData.ecologicalTracesObserved&&member.model.position.distanceTo(traceBeacon.getWorldPosition(new THREE.Vector3()))<17);
+    :(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<17)||(!planetData.ecologicalTracesObserved&&member.model.position.distanceTo(traceBeacon.getWorldPosition(crewWorldScratch))<17);
    const scores={
     follow:THREE.MathUtils.clamp((playerDist-6)/9,0,1)*(.55+mind.caution*.35),
     investigate:hasInterest?.48+mind.curiosity*.42:0,
@@ -997,14 +997,14 @@ if(currentArea==='PLANET SURFACE'){
    interest=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<17)||null;
   }else if(!doingFieldwork&&member.role==='XENOECOLOGIST'){
    const floraDistance=member.model.position.distanceTo(flora.position);
-   const traceWorld=traceBeacon.getWorldPosition(new THREE.Vector3());
+   const traceWorld=traceBeacon.getWorldPosition(crewWorldScratch);
    const traceDistance=member.model.position.distanceTo(traceWorld);
    if(!planetData.floraScanned&&floraDistance<17)interest=flora;
    else if(!planetData.ecologicalTracesObserved&&traceDistance<17)interest=traceBeacon;
   }
   if(interest&&playerDist<12&&(!mind||mind.intent==='investigate')){
    // Resolve nested discoveries in world space; the trail beacon is parented under ecologyTrace.
-   const interestWorld=interest.getWorldPosition(new THREE.Vector3());
+   const interestWorld=interest.getWorldPosition(crewWorldScratch);
    const ix=interestWorld.x-member.model.position.x,iz=interestWorld.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
    member.aiTargetX=interestWorld.x-ix/il*2.4;member.aiTargetZ=interestWorld.z-iz/il*2.4;
    member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
@@ -1030,7 +1030,7 @@ if(currentArea==='PLANET SURFACE'){
    // BUILD 48 • After the ancient signal, the away team independently gathers around the resonator.
    // Sol studies its engineered base; Tavi listens for a biological response. Storm sheltering takes priority.
    if(member.resonanceObserveUntil>elapsed&&!stormActive){
-    const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3());
+    const siteWorld=resonanceSite.getWorldPosition(crewWorldScratch);
     const side=member.role==='ENGINEER'?-1:1,angle=side<0?-Math.PI*.72:-Math.PI*.28;
     member.aiTargetX=siteWorld.x+Math.cos(angle)*2.65;member.aiTargetZ=siteWorld.z+Math.sin(angle)*2.65;
     member.aiMode='resonator-study';member.aiNextDecision=elapsed+.7;
@@ -1109,7 +1109,7 @@ if(currentArea==='PLANET SURFACE'){
    if(member.actor.head)member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,.14+socialBeat*.06,2,dt);
   }
   if(member.resonanceObserveUntil>elapsed&&!stormActive){
-   const siteWorld=resonanceSite.getWorldPosition(new THREE.Vector3()),dx=siteWorld.x-member.model.position.x,dz=siteWorld.z-member.model.position.z;
+   const siteWorld=resonanceSite.getWorldPosition(crewWorldScratch),dx=siteWorld.x-member.model.position.x,dz=siteWorld.z-member.model.position.z;
    if(Math.hypot(dx,dz)<4.4){
     member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),2.5,dt);
     const studyBeat=Math.sin(elapsed*1.7+member.phase);
@@ -1162,7 +1162,7 @@ if(currentArea==='PLANET SURFACE'){
     toast(member.name+' is investigating a nearby discovery');
    }
    if(member.fieldTaskTarget){
-    const target=member.fieldTaskTarget,worldTarget=target.getWorldPosition(new THREE.Vector3());
+    const target=member.fieldTaskTarget,worldTarget=target.getWorldPosition(crewWorldScratch);
     const dx=worldTarget.x-member.model.position.x,dz=worldTarget.z-member.model.position.z;
     member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),5,dt);
     const scanPulse=.5+.5*Math.sin(elapsed*5+member.phase);
