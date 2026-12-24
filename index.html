@@ -1148,10 +1148,29 @@ function exportPortableCampaign(){
   const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='beyond-the-stars-aurora-expedition.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('EXPEDITION SAVE EXPORTED');
  }catch(error){toast('SAVE EXPORT FAILED · YOUR LOCAL RECORD WAS NOT CHANGED')}
 }
+function applyImportedPetChoice(campaign,storage){
+ const kind=campaign?.planetData?.playerPet?.kind;
+ if(!kind)return {changed:false,previous:null};
+ if(!['glider','mossback','sprout'].includes(kind))throw new Error('Unsupported imported companion preference');
+ const previous=storage.getItem('aurora-pet-choice');
+ try{
+  storage.setItem('aurora-pet-choice',kind);
+  if(storage.getItem('aurora-pet-choice')!==kind)throw new Error('Imported companion preference read-back verification failed');
+  return {changed:true,previous};
+ }catch(error){
+  try{if(previous===null)storage.removeItem('aurora-pet-choice');else storage.setItem('aurora-pet-choice',previous)}catch(rollbackError){}
+  throw error;
+ }
+}
+function rollbackImportedPetChoice(transaction,storage){
+ if(!transaction?.changed)return;
+ if(transaction.previous===null)storage.removeItem('aurora-pet-choice');
+ else storage.setItem('aurora-pet-choice',transaction.previous);
+}
 function importPortableCampaign(file){
  if(!file)return;if(file.size>4200000){toast('SAVE FILE TOO LARGE · IMPORT CANCELLED');return}
  const reader=new FileReader();reader.onerror=()=>toast('SAVE FILE COULD NOT BE READ');
- reader.onload=()=>{let previous=null,staged=false;try{
+ reader.onload=()=>{let previous=null,staged=false,petChoiceTransaction=null;try{
   const value=JSON.parse(String(reader.result||'')),issue=validatePortableCampaign(value);if(issue){toast(issue);return}
   const serialized=JSON.stringify(value);if(serialized.length>4200000){toast('SAVE FILE TOO LARGE · IMPORT CANCELLED');return}
   previous=localStorage.getItem('beyondStarsSave');
@@ -1162,12 +1181,13 @@ function importPortableCampaign(file){
   localStorage.setItem('beyondStarsSave',serialized);
   const verifyRaw=localStorage.getItem('beyondStarsSave'),verify=JSON.parse(verifyRaw||'null');
   if(!verify||verifyRaw!==serialized||JSON.stringify(verify)!==serialized)throw new Error('Imported save read-back verification failed');
-  const importedPetKind=verify.planetData?.playerPet?.kind;if(importedPetKind&&['glider','mossback','sprout'].includes(importedPetKind))localStorage.setItem('aurora-pet-choice',importedPetKind);
+  petChoiceTransaction=applyImportedPetChoice(verify,localStorage);
   localStorage.removeItem(stagingKey);staged=false;
   toast('EXPEDITION IMPORTED · REOPENING AURORA');setTimeout(()=>window.location.reload(),900);
  }catch(error){
   try{if(previous===null)localStorage.removeItem('beyondStarsSave');else localStorage.setItem('beyondStarsSave',previous)}catch(rollbackError){}
   if(staged)try{localStorage.removeItem('beyondStarsSave.importing')}catch(cleanupError){}
+  try{rollbackImportedPetChoice(petChoiceTransaction,localStorage)}catch(preferenceRollbackError){}
   toast('IMPORT FAILED · PREVIOUS EXPEDITION RESTORED');
  }};
  reader.readAsText(file);
