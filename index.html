@@ -578,10 +578,12 @@ const planetWorldDefaults=JSON.parse(JSON.stringify(planetData));
 function saveCurrentWorldProfile(){
  const index=Number(planetData.currentWorldIndex);
  if(!Number.isInteger(index)||index<0||index>=50)return;
+ // Capture live fauna, flora and companion-facing state before taking the destination snapshot.
+ updateUI();
  const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
  const snapshot=JSON.parse(JSON.stringify(planetData));
  delete snapshot.worldProfiles;delete snapshot.playerPet;delete snapshot.currentWorldName;delete snapshot.currentWorldIndex;
- profiles[index]=snapshot;planetData.worldProfiles=profiles;
+ profiles[index]=snapshot;planetData.worldProfiles=profiles;updateUI();
 }
 function restoreWorldProfile(index){
  const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
@@ -597,6 +599,7 @@ function restoreWorldProfile(index){
  const sharedPet=planetData.playerPet;
  planetData={...JSON.parse(JSON.stringify(planetWorldDefaults)),...(profile?JSON.parse(JSON.stringify(profile)):{}),worldProfiles:profiles,playerPet:sharedPet,currentWorldIndex:index,currentWorldName:planetNames[index]};
  planetDayCycle.restored=false;
+ applyWorldProfileRuntimeState();
 }
 
 
@@ -620,6 +623,25 @@ seedGeometry.setAttribute('position',new THREE.BufferAttribute(seedPositions,3).
 const seedMaterial=new THREE.PointsMaterial({color:0xffd99a,size:mobileGPU?.075:.095,transparent:true,opacity:.9,depthWrite:false,sizeAttenuation:true});
 const seedCloud=new THREE.Points(seedGeometry,seedMaterial);seedCloud.frustumCulled=false;planetSurface.add(seedCloud);let seedCursor=0,seedlingCheckAt=0;
 function restoreSeedlings(){for(const record of (planetData.seedlingRecords||[]).slice(0,seedlingPool.length)){const slot=seedlingPool.find(item=>!item.active);if(!slot)break;slot.active=true;slot.species=record.species%4;for(let j=1;j<slot.group.children.length;j++)slot.group.children[j].material=plantLeafMats[(slot.species+j)%plantLeafMats.length];slot.age=THREE.MathUtils.clamp(Number(record.age)||0,0,1);slot.group.position.set(surfaceCenter.x+record.x,terrainHeightAt(record.x,record.z),surfaceCenter.z+record.z);slot.group.scale.setScalar(.45+slot.age*.55);slot.group.visible=true}}
+
+// BULK 124 • Rehydrate the destination's living simulation when returning from another world.
+function applyWorldProfileRuntimeState(){
+ for(const animal of wildlifeActors){
+  const memory=(planetData.wildlifeMemories||[]).find(record=>record.speciesIndex===animal.speciesIndex);
+  animal.seen=!!planetData.wildlifeSeen;
+  if(!memory)continue;
+  animal.playerTrust=THREE.MathUtils.clamp(Number(memory.trust)||0,0,1);animal.playerFear=THREE.MathUtils.clamp(Number(memory.fear)||0,0,1);animal.relationshipMemory=memory.encounters||0;animal.peerAffinity=THREE.MathUtils.clamp(Number(memory.affinity)||.5,0,1);animal.mood=memory.mood||'content';animal.stress=THREE.MathUtils.clamp(Number(memory.stress)||0,0,1);animal.comfort=THREE.MathUtils.clamp(Number(memory.comfort)||0,0,1);animal.thirst=THREE.MathUtils.clamp(Number(memory.thirst??.22),0,1);animal.waterCare=THREE.MathUtils.clamp(Number(memory.waterCare)||0,0,1);animal.learnedWaterCare=THREE.MathUtils.clamp(Number(memory.learnedWaterCare)||0,0,1);animal.familyWaterGuides=Math.max(0,Number(memory.familyWaterGuides)||0);animal.emotionalCuriosity=THREE.MathUtils.clamp(Number(memory.curiosity??animal.emotionalCuriosity),0,1);animal.attachment=THREE.MathUtils.clamp(Number(memory.attachment??animal.attachment),0,1);
+  animal.favoriteForageX=memory.favoriteForageX==null?animal.homeX:surfaceCenter.x+Number(memory.favoriteForageX);animal.favoriteForageZ=memory.favoriteForageZ==null?animal.homeZ:surfaceCenter.z+Number(memory.favoriteForageZ);animal.forageMemoryStrength=THREE.MathUtils.clamp(Number(memory.forageMemoryStrength)||0,0,1);animal.dangerMemoryX=memory.dangerMemoryX==null?null:surfaceCenter.x+Number(memory.dangerMemoryX);animal.dangerMemoryZ=memory.dangerMemoryZ==null?null:surfaceCenter.z+Number(memory.dangerMemoryZ);animal.culturalKnowledge=THREE.MathUtils.clamp(Number(memory.culture)||0,0,1);animal.learnedSignals=Math.max(0,Math.min(5,Number(memory.learnedSignals)||0));animal.learnedForageIndex=Number.isInteger(memory.learnedForageIndex)?memory.learnedForageIndex:-1;animal.learnedShelterAffinity=THREE.MathUtils.clamp(Number(memory.learnedShelterAffinity)||0,0,1);animal.learnedAlarmResponse=THREE.MathUtils.clamp(Number(memory.learnedAlarmResponse)||0,0,1);animal.mentorIndex=Number.isInteger(memory.mentorIndex)?memory.mentorIndex:-1;animal.sharedTradition=Math.max(0,Number(memory.sharedTradition)||0);animal.lifeName=memory.lifeName||animal.lifeName;animal.lifeRole=memory.lifeRole||animal.lifeRole;animal.lifeBond=THREE.MathUtils.clamp(Number(memory.lifeBond)||0,0,1);animal.lifeRivalry=THREE.MathUtils.clamp(Number(memory.lifeRivalry)||0,0,1);animal.lifeCompanionIndex=Number.isInteger(memory.lifeCompanionIndex)?memory.lifeCompanionIndex:-1;animal.lifeSharedMoments=Math.max(0,Number(memory.lifeSharedMoments)||0);animal.lifeStoryStage=memory.lifeStoryStage||animal.lifeStoryStage;
+ }
+ for(let i=0;i<alienPlants.length;i++){const plant=alienPlants[i],record=planetData.floraRecords?.[i];if(record){plant.vitality=THREE.MathUtils.clamp(Number(record.vitality)||plant.vitality,.18,1);plant.moisture=THREE.MathUtils.clamp(Number(record.moisture)||plant.moisture,.12,1);plant.soilNutrient=THREE.MathUtils.clamp(Number(record.soilNutrient??.28),0,1);plant.pollinationCount=Math.max(0,Number(record.pollinationCount)||0)}}
+ for(const slot of seedlingPool){slot.active=false;slot.group.visible=false}
+ restoreSeedlings();
+ const collected=new Set(planetData.sampleIds||[]);sampleNodes.forEach((node,i)=>{node.userData.collected=collected.has(i);node.visible=!node.userData.collected});
+ if(planetData.ancientEchoHeard){resonanceOrbMat.emissiveIntensity=.32;resonanceRingMat.opacity=.18}else{resonanceOrbMat.emissiveIntensity=1.35;resonanceRingMat.opacity=.66}
+ if(planetData.floraScanned)flora.material.emissiveIntensity=.95;
+ if(planetData.beaconActive){rareGlider.visible=true;beacon.material=mat(0x72d8c9,.25,.35);beaconOrb.material=new THREE.MeshBasicMaterial({color:0xa3ffe5})}else{rareGlider.visible=false}
+ aquaticLifeCycle.restored=false;
+}
 // BUILD 47 • A quiet, optional alien-world discovery: an ancient resonator that answers the captain's approach.
  const resonanceSite=new THREE.Group();
  const resonanceStoneMat=new THREE.MeshStandardMaterial({color:0x59666a,roughness:.86,metalness:.12});
