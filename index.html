@@ -539,7 +539,7 @@ for(let i=0;i<3;i++){
  for(const side of [-1,1]){prop(creature,new THREE.SphereGeometry(.045,10,8),glow,side*.105,.57,.49);const fin=prop(creature,new THREE.ConeGeometry(.12,.34,8),shell,side*.29,.42,-.04);fin.rotation.z=side*.9}
  const tail=prop(creature,new THREE.ConeGeometry(.13,.58,8),shell,0,.42,-.43);tail.rotation.x=Math.PI/2;
  const px=surfaceCenter.x+(-1+i)*8,pz=surfaceCenter.z-17-i*3;creature.position.set(px,0,pz);planetSurface.add(creature);
- wildlifeActors.push({group:creature,body,head,tail,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:[.24,.68,.46][i],curiosity:[.82,.52,.7][i],state:'wander',stateUntil:0,rare:false,groupId:'landing-fauna',groupAlarmUntil:0,groupThreatX:0,groupThreatZ:0,lastGroupSignalAt:-99});
+ wildlifeActors.push({group:creature,body,head,tail,bodyBaseY:.42,tailBaseRotationX:Math.PI/2,homeX:px,homeZ:pz,phase:i*2.1,seen:false,fleeUntil:0,memoryThreatUntil:0,boldness:[.24,.68,.46][i],curiosity:[.82,.52,.7][i],state:'wander',stateUntil:0,rare:false,groupId:'landing-fauna',groupAlarmUntil:0,groupThreatX:0,groupThreatZ:0,lastGroupSignalAt:-99});
 }
 // Rare beacon-sensitive native glider: dormant and concealed until the survey beacon is activated.
 const rareGlider=new THREE.Group(),rareShell=mat(0x5c9fc0,.32,.35),rareGlow=new THREE.MeshBasicMaterial({color:0xb5fff0});
@@ -1015,9 +1015,9 @@ for(const animal of wildlifeActors){
  const gait=animal.gaitBlend||0,individual=(animal.boldness||.5)*.55+(animal.curiosity||.5)*.45;
  const gaitPhase=elapsed*(5.2+individual*2.1)+animal.phase;
  animal.tail.rotation.z=Math.sin(gaitPhase)*(.075+gait*.2+individual*.055);
- animal.tail.rotation.x=Math.cos(gaitPhase*.5)*(.035+gait*.055);
+ animal.tail.rotation.x=(animal.tailBaseRotationX??0)+Math.cos(gaitPhase*.5)*(.035+gait*.055);
  animal.body.rotation.z=THREE.MathUtils.damp(animal.body.rotation.z,Math.sin(gaitPhase)*gait*(.025+individual*.025),5,dt);
- animal.body.position.y=THREE.MathUtils.damp(animal.body.position.y,Math.sin(gaitPhase*2)*gait*(.018+individual*.018),7,dt);
+ animal.body.position.y=THREE.MathUtils.damp(animal.body.position.y,(animal.bodyBaseY??0)+Math.sin(gaitPhase*2)*gait*(.018+individual*.018),7,dt);
 }
 }
 for(const actor of animatedNPCs){const playerNear=typeof playerAvatar!=='undefined'&&actor.group.position.distanceTo(playerAvatar.position)<5.2;actor.group.position.y=actor.baseY+Math.sin(elapsed*1.8+actor.phase)*.018+Math.sin(elapsed*.9+actor.phase)*.008;const idleSway=Math.sin(elapsed*.42+actor.phase)*.045;const lookYaw=playerNear?Math.atan2(playerAvatar.position.x-actor.group.position.x,playerAvatar.position.z-actor.group.position.z):actor.homeYaw+idleSway;actor.group.rotation.y=THREE.MathUtils.damp(actor.group.rotation.y,lookYaw,playerNear?2.8:1.7,dt);if(actor.mouth){const talk=actor.talking?(.45+.55*Math.abs(Math.sin(elapsed*17+actor.phase*2))):0;actor.mouth.scale.y=actor.talking?Math.max(.45,talk):1;actor.mouth.scale.x=actor.talking?1.08:1;}
