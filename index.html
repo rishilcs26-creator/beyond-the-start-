@@ -266,8 +266,8 @@ scene.remove(playerAvatar);scene.add(playerAvatar);playerAvatar.position.set(0,0
 // BUILD 34 • CAPTAIN-LED PLANETARY AWAY TEAM.
 // These companions deploy with the captain on planetary landings and stay out of the ship's opening flow.
 const awayTeam=[
- {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0,fieldTaskDone:false,mind:{curiosity:.72,sociability:.48,caution:.66,confidence:.78,mood:'focused',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0}},
- {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2,fieldTaskDone:false,mind:{curiosity:.92,sociability:.82,caution:.42,confidence:.62,mood:'curious',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0}}
+ {name:'Chief Engineer Sol',role:'ENGINEER',model:crewModel(0,0,0x9aa7c9,'ENGINEER',{department:'ENGINEERING',rankPips:2}),offsetX:-2.1,offsetZ:1.7,phase:0,fieldTaskDone:false,mind:{curiosity:.72,sociability:.48,caution:.66,confidence:.78,mood:'focused',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0,habitNext:0,habitUntil:0,habitKind:'none',opinion:'evidence-first'}},
+ {name:'Tavi the Botanist',role:'XENOECOLOGIST',model:crewModel(0,0,0x85a98b,'XENOECOLOGIST',{department:'XENOECOLOGY',rankPips:1}),offsetX:2.1,offsetZ:2.1,phase:2.2,fieldTaskDone:false,mind:{curiosity:.92,sociability:.82,caution:.42,confidence:.62,mood:'curious',bond:.12,memories:[],intent:'follow',nextDecision:0,lastSocialAt:0,habitNext:0,habitUntil:0,habitKind:'none',opinion:'life-first'}}
 ];
 // BUILD 49 • COGNITIVE LIFE SYSTEM.
 // Local utility AI with bounded event memory and distinct personality traits.
@@ -745,7 +745,9 @@ function startAwayTeamConversation(){
  }else if(latest?.event==='storm'){
   pair=[{who:'Chief Engineer Sol',id:'sol',text:'That squall was rougher than the forecast suggested. I am glad everyone made it through.'},{who:'Tavi the Botanist',id:'tavi',text:'The quiet afterwards is beautiful. Listen—the wind is settling, and the little things are coming back.'}];
  }else if(latest?.event==='discovery'){
-  pair=[{who:'Chief Engineer Sol',id:'sol',text:'I keep thinking about what we found. A small detail can change the whole picture.'},{who:'Tavi the Botanist',id:'tavi',text:'And it is better when we take our time. The planet gives us more when we stop treating it like a checklist.'}];
+  pair=sol.mind.bond+tavi.mind.bond>.62
+   ?[{who:'Chief Engineer Sol',id:'sol',text:'I have a theory about what we found. Want to hear it?'},{who:'Tavi the Botanist',id:'tavi',text:'Always. I may see it differently, but that is how we get somewhere interesting.'}]
+   :[{who:'Chief Engineer Sol',id:'sol',text:'I would like to run a few more measurements before we draw conclusions.'},{who:'Tavi the Botanist',id:'tavi',text:'And I would rather we leave the living parts undisturbed while we do. There is more than one way to understand a place.'}];
  }else{
   pair=awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
  }
@@ -924,6 +926,14 @@ if(currentArea==='PLANET SURFACE'){
    else if(bestIntent==='observe')mind.mood='wonder';
    else if(bestIntent==='wander'&&mind.mood==='focused')mind.mood='content';
   }
+  // Signature micro-routines: small, role-specific moments that happen without player input.
+  // They are scheduled only while the companion is free, and reuse the existing character rig.
+  if(mind&&elapsed>=mind.habitNext&&!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&playerDist>2.8){
+   mind.habitKind=member.role==='ENGINEER'?'wrist-check':'environmental-notice';
+   mind.habitUntil=elapsed+(member.role==='ENGINEER'?2.7:3.4);
+   mind.habitNext=elapsed+21+member.phase*1.7+Math.random()*13;
+   mind.mood=member.role==='ENGINEER'?'focused':'wonder';
+  }
   // Specialists independently notice nearby work instead of waiting for the captain to lead them there.
   let interest=null;
   if(!doingFieldwork&&member.role==='ENGINEER'){
@@ -1027,6 +1037,19 @@ if(currentArea==='PLANET SURFACE'){
    member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,shelterPose?.16:.045-Math.max(0,-gesture)*.035,2,dt);
    if(shelterPose&&member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.14,2.8,dt);
    if(member.actor.head){member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,Math.sin(idle*.48+member.phase)*.12,1.6,dt);member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,Math.sin(idle*.8)*.025,1.5,dt)}
+   if(mind?.habitUntil>elapsed){
+    const beat=Math.sin(elapsed*2.1+member.phase);
+    if(mind.habitKind==='wrist-check'){
+     member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,member.model.rotation.y+.035,1.2,dt);
+     member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.62+beat*.035,2.8,dt);
+     member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.12,2,dt);
+     if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.18,2,dt);
+    }else if(mind.habitKind==='environmental-notice'){
+     member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.28+beat*.08,2,dt);
+     member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.12-beat*.035,2,dt);
+     if(member.actor.head){member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.1+beat*.025,1.8,dt);member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,.24+beat*.05,1.8,dt)}
+    }
+   }
    member.model.position.y=.015+Math.sin(idle*1.6)*.012;
   }
   if(!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&mind?.intent==='socialize'&&otherCrew&&crewGap<7.5&&playerDist<10.5){
