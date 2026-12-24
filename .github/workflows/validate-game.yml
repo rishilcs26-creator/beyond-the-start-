@@ -1,0 +1,27 @@
+name: AURORA source validation
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'scripts/validate-game.mjs'
+      - '.github/workflows/validate-game.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'scripts/validate-game.mjs'
+      - '.github/workflows/validate-game.yml'
+
+jobs:
+  source-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate inline scripts and game structure
+        run: node scripts/validate-game.mjs
