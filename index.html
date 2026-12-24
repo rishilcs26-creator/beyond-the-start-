@@ -423,6 +423,9 @@ skyweaveGroup.visible=false;planetSurface.add(skyweaveGroup);
 let skyweaveActive=false,skyweaveEndsAt=0,skyweaveNextAt=48,skyweaveNoticeAt=0,sharedWonderStillness=0,sharedWonderLastX=0,sharedWonderLastZ=0,sharedWonderHandled=false;
 // BULK 100 • The ancient resonator answers a quiet visit with a shared, nonverbal living-world response.
 let resonanceCommunionUntil=0,resonanceCommunionNextAt=0,resonanceCommunionStartedAt=0;
+// BULK 101 • Each planetary season gives the resonator its own living colour and pulse cadence.
+const resonanceSeasonPalettes=[{ring:0x9be8dc,orb:0xb7f2df,glow:0x4abfae,inlay:0x174c50,pulse:1.05},{ring:0xffd99a,orb:0xffe7b8,glow:0xe7a34e,inlay:0x6a4522,pulse:.78},{ring:0xffad91,orb:0xffc6a2,glow:0xd96a49,inlay:0x713c31,pulse:1.32},{ring:0xb9c7ff,orb:0xd8e1ff,glow:0x879df2,inlay:0x394b88,pulse:.62}];
+let resonanceSeasonIndex=0;
 const terrainGeo=new THREE.PlaneGeometry(112,112,84,84);terrainGeo.rotateX(-Math.PI/2);
 const terrainPos=terrainGeo.attributes.position;
 for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i);const ridge=Math.sin(x*.105+z*.052)*.72+Math.cos(z*.14-x*.04)*.46;const basin=Math.max(0,1-Math.hypot(x*.012,z*.012));terrainPos.setY(i,ridge*basin*.72)}
@@ -955,6 +958,7 @@ if(currentArea==='PLANET SURFACE'&&!stormActive){
  const resonatorGap=Math.hypot(playerAvatar.position.x-resonanceSite.position.x,playerAvatar.position.z-resonanceSite.position.z);
  if(resonatorGap<6.2&&sharedWonderStillness>1.35&&elapsed>=resonanceCommunionNextAt){
   resonanceCommunionStartedAt=elapsed;resonanceCommunionUntil=elapsed+8.5;resonanceCommunionNextAt=elapsed+96;
+  resonanceSeasonIndex=ecologySeason||0;const seasonalResonance=resonanceSeasonPalettes[resonanceSeasonIndex%4];resonanceRingMat.color.setHex(seasonalResonance.ring);resonanceOrbMat.color.setHex(seasonalResonance.orb);resonanceOrbMat.emissive.setHex(seasonalResonance.glow);resonanceInlayMat.emissive.setHex(seasonalResonance.inlay);
   if(!planetData.resonanceCommunions)planetData.resonanceCommunions=0;
   planetData.resonanceCommunions=Math.min(99,planetData.resonanceCommunions+1);
   const observer=awayTeam.find(member=>member.role==='XENOECOLOGIST'&&member.model.visible)||awayTeam.find(member=>member.model.visible);
@@ -962,8 +966,8 @@ if(currentArea==='PLANET SURFACE'&&!stormActive){
   if(petState&&!petState.mounted){petState.mood='curious';petState.moodUntil=elapsed+8.5;petState.wonderPauseUntil=elapsed+3.5;petState.wonderMoments=petState.wonderMoments||[];petState.wonderMoments.push({kind:'resonator',at:Date.now()});petState.wonderMoments=petState.wonderMoments.slice(-24);planetData.playerPet={...planetData.playerPet,wonderMoments:petState.wonderMoments};}
   for(const animal of wildlifeActors){const gap=Math.hypot(animal.group.position.x-resonanceSite.position.x,animal.group.position.z-resonanceSite.position.z);if(gap<10&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'){animal.resonanceLookUntil=elapsed+5.8;animal.resonanceLookX=resonanceSite.position.x;animal.resonanceLookZ=resonanceSite.position.z;}}
  }
- if(resonanceCommunionUntil>elapsed){const phase=THREE.MathUtils.clamp((elapsed-resonanceCommunionStartedAt)/1.1,0,1)*Math.PI*2;resonanceRing.scale.setScalar(1+Math.sin(phase)*.19);resonanceRingMat.opacity=.42+.22*(.5+.5*Math.sin(phase));resonanceOrbMat.emissiveIntensity=1.35+1.05*(.5+.5*Math.sin(phase));}
- else{resonanceRing.scale.setScalar(1);resonanceRingMat.opacity=.66;resonanceOrbMat.emissiveIntensity=1.35;}
+ if(resonanceCommunionUntil>elapsed){const seasonalResonance=resonanceSeasonPalettes[resonanceSeasonIndex%4],phase=(elapsed-resonanceCommunionStartedAt)*seasonalResonance.pulse*Math.PI*2;resonanceRing.scale.setScalar(1+Math.sin(phase)*.19);resonanceRingMat.opacity=.42+.22*(.5+.5*Math.sin(phase));resonanceOrbMat.emissiveIntensity=1.35+1.05*(.5+.5*Math.sin(phase));resonanceInlayMat.emissiveIntensity=.55+.45*(.5+.5*Math.sin(phase+.8));}
+ else{resonanceRing.scale.setScalar(1);resonanceRingMat.opacity=.66;resonanceOrbMat.emissiveIntensity=1.35;resonanceInlayMat.emissiveIntensity=.42;}
 }
 // BULK 77 • Four gentle planetary seasons; migration and flora responses are updated on a slow cadence.
 if(planetWind&&elapsed>=seasonCheckAt){seasonCheckAt=elapsed+12;const nextSeason=Math.floor(elapsed/180)%4;if(nextSeason!==ecologySeason){ecologySeason=nextSeason;const seasonNames=['VERDANT RISE','HIGH SUN','EMBERFALL','LONG DUSK'];for(const animal of wildlifeActors){if(animal.rare)continue;const angle=animal.phase+ecologySeason*1.57,range=ecologySeason===1?4.5:ecologySeason===3?8:6;animal.seasonalTargetX=animal.homeX+Math.cos(angle)*range;animal.seasonalTargetZ=animal.homeZ+Math.sin(angle)*range;animal.migratingUntil=elapsed+22;animal.state='wander';animal.stateUntil=elapsed+22}if(!planetData.seasonalMigrationObserved){planetData.seasonalMigrationObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'seasonal migration','native fauna shifted their home ranges as the planetary season changed');updateUI()}if(elapsed-seasonNoticeAt>45){toast('PLANETARY SEASON • '+seasonNames[ecologySeason]);seasonNoticeAt=elapsed}}}
