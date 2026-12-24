@@ -1073,20 +1073,24 @@ if(currentArea==='PLANET SURFACE'){
   const tz=doingFieldwork?member.model.position.z:member.aiTargetZ;
   const dx=tx-member.model.position.x,dz=tz-member.model.position.z,dist=Math.hypot(dx,dz);
   const moving=!doingFieldwork&&dist>(member.aiMode==='follow'?.65:.32);
+  // BUILD 58: blend companion gait in/out instead of snapping limbs between poses.
+  member.gaitBlend=THREE.MathUtils.damp(member.gaitBlend||0,moving?1:0,moving?7.5:9.5,dt);
   if(moving){
    const speed=playerDist>17?4.1:member.aiMode==='follow'?3.0:1.35;
    const step=Math.min(dist,speed*dt);
    member.model.position.x+=dx/(dist||1)*step;member.model.position.z+=dz/(dist||1)*step;
    member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(dx,dz),6.5,dt);
    const gait=elapsed*(member.aiMode==='follow'?8.5:5.8)+member.phase;
-   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,Math.sin(gait)*.2,9,dt);
-   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-Math.sin(gait)*.2,9,dt);
-   member.actor.group.userData.legL.rotation.x=Math.sin(gait)*.25;
-   member.actor.group.userData.legR.rotation.x=-Math.sin(gait)*.25;
+   const armSwing=.2*member.gaitBlend;
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,Math.sin(gait)*armSwing,8.5,dt);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-Math.sin(gait)*armSwing,8.5,dt);
+   const gaitWeight=member.gaitBlend;
+   member.actor.group.userData.legL.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legL.rotation.x,Math.sin(gait)*.25*gaitWeight,10,dt);
+   member.actor.group.userData.legR.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legR.rotation.x,-Math.sin(gait)*.25*gaitWeight,10,dt);
   }else if(!doingFieldwork){
    if(dist<.42&&member.aiMode!=='follow'&&elapsed>=member.aiNextDecision)member.aiNextDecision=elapsed+.8+Math.random()*1.5;
-   member.actor.group.userData.legL.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legL.rotation.x,0,8,dt);
-   member.actor.group.userData.legR.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legR.rotation.x,0,8,dt);
+   member.actor.group.userData.legL.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legL.rotation.x,0,10,dt);
+   member.actor.group.userData.legR.rotation.x=THREE.MathUtils.damp(member.actor.group.userData.legR.rotation.x,0,10,dt);
    const idle=elapsed+member.phase;
    const lookAtPlayer=playerDist<4.8;
    const lookYaw=lookAtPlayer?Math.atan2(px-member.model.position.x,pz-member.model.position.z):member.model.rotation.y+Math.sin(idle*.43)*.018;
