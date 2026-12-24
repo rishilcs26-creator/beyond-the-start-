@@ -1812,6 +1812,7 @@ for(const animal of wildlifeActors){
  animal.body.position.y=THREE.MathUtils.damp(animal.body.position.y,(animal.bodyBaseY??0)+Math.sin(gaitPhase*2)*gait*(.018+individual*.018),7,dt);
 }
 }
+}
 for(const actor of animatedNPCs){const playerNear=typeof playerAvatar!=='undefined'&&actor.group.position.distanceTo(playerAvatar.position)<5.2;actor.group.position.y=actor.baseY+Math.sin(elapsed*1.8+actor.phase)*.018+Math.sin(elapsed*.9+actor.phase)*.008;const idleSway=Math.sin(elapsed*.42+actor.phase)*.045;const lookYaw=playerNear?Math.atan2(playerAvatar.position.x-actor.group.position.x,playerAvatar.position.z-actor.group.position.z):actor.homeYaw+idleSway;actor.group.rotation.y=THREE.MathUtils.damp(actor.group.rotation.y,lookYaw,playerNear?2.8:1.7,dt);if(actor.mouth){const talk=actor.talking?(.45+.55*Math.abs(Math.sin(elapsed*17+actor.phase*2))):0;actor.mouth.scale.y=actor.talking?Math.max(.45,talk):1;actor.mouth.scale.x=actor.talking?1.08:1;}
  // BUILD 22 • Subtle facial performance: staggered blinks, attentive brows and gaze response during nearby interaction.
  const blinkWave=Math.max(0,Math.sin(elapsed*1.13+actor.blinkPhase));const blink=blinkWave>.975?Math.sin((blinkWave-.975)/.025*Math.PI):0;
