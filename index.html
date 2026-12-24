@@ -1007,8 +1007,20 @@ if(currentArea==='PLANET SURFACE'){
    // Resolve nested discoveries in world space; the trail beacon is parented under ecologyTrace.
    const interestWorld=interest.getWorldPosition(crewWorldScratch);
    const ix=interestWorld.x-member.model.position.x,iz=interestWorld.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
-   member.aiTargetX=interestWorld.x-ix/il*2.4;member.aiTargetZ=interestWorld.z-iz/il*2.4;
-   member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
+   const interestDistance=Math.hypot(ix,iz);
+   if(member.discoveryTarget!==interest){member.discoveryTarget=interest;member.discoveryPresented=false;member.discoveryAttentionUntil=0;}
+   if(interestDistance<3.25&&!member.discoveryPresented){
+    member.discoveryPresented=true;member.discoveryAttentionUntil=elapsed+2.6;
+    member.discoveryLookX=interestWorld.x;member.discoveryLookZ=interestWorld.z;
+    rememberCrew(member,'discovery',member.role==='ENGINEER'?'mineral structure':interest===flora?'unusual flora':'ecological traces');
+   }
+   if(member.discoveryAttentionUntil>elapsed){
+    // Stop briefly beside the find so the captain can notice what caught the companion's eye.
+    member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;member.aiMode='discovery-attend';
+   }else{
+    member.aiTargetX=interestWorld.x-ix/il*2.4;member.aiTargetZ=interestWorld.z-iz/il*2.4;
+    member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
+   }
   }
   if(!member.aiNextDecision){member.aiNextDecision=elapsed+1.2+member.phase*.25;member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;member.aiIdleUntil=elapsed;}
   // BUILD 45 • Companions quietly observe nearby fauna instead of treating every moment as follow/wander time.
@@ -1054,6 +1066,20 @@ if(currentArea==='PLANET SURFACE'){
     member.aiMode='wander';member.aiNextDecision=elapsed+4.2+Math.random()*4.5;
     member.aiIdleUntil=elapsed+1.1+Math.random()*1.4;
    }
+  }
+  // BUILD 61 • A companion briefly shares a discovery through gaze and a restrained pointing gesture.
+  if(!doingFieldwork&&!stormActive&&member.discoveryAttentionUntil>elapsed){
+   const lookX=member.discoveryLookX-member.model.position.x,lookZ=member.discoveryLookZ-member.model.position.z;
+   const lookYaw=Math.atan2(lookX,lookZ);
+   member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,lookYaw,3.4,dt);
+   if(member.actor.head){
+    const localLook=Math.atan2(Math.sin(lookYaw-member.model.rotation.y),Math.cos(lookYaw-member.model.rotation.y));
+    member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,THREE.MathUtils.clamp(localLook,-.42,.42),3.8,dt);
+    member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.075,2.8,dt);
+   }
+   const pointBeat=Math.sin(elapsed*2.1+member.phase)*.025;
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,member.role==='ENGINEER'?-.34+pointBeat:-.48+pointBeat,3.2,dt);
+   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,member.role==='ENGINEER'?.12:-.2,2.8,dt);
   }
   // Social intent becomes visible body language, not a UI notification.
   if(!doingFieldwork&&!stormActive&&!(member.resonanceObserveUntil>elapsed)&&!(member.bioObserveUntil>elapsed)&&mind?.intent==='socialize'&&otherCrew&&crewGap<7.5&&playerDist<10.5){
