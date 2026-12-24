@@ -450,7 +450,7 @@ for(let i=0;i<11;i++){
  const halo=prop(plant,new THREE.SphereGeometry(.2,10,8),new THREE.MeshBasicMaterial({color:0x8cebd9,transparent:true,opacity:.13,depthWrite:false}),0,height+.16,0);
  alienPlants.push({group:plant,stem,leaves,pod,halo,phase:i*1.71,height,species,sway:[.72,1.18,.9,1.04][species],pulseRate:[1.25,2.05,1.62,1.78][species],attentionResponse:[.72,1.2,.92,1.08][species],leafSpread:[.9,1.12,1,1.2][species],vitality:.82+(i%4)*.04,moisture:.58+(i%3)*.12,nextEcologyAt:i*.37,grazeCheckAt:0,lastGrazeAt:-99,grazedUntil:0,sporeCooldown:0,seedCooldown:0,pollinationCooldown:0,pollinationCheckAt:0,pollinatedUntil:0,pollinationCount:0});
 }
-let planetData={samples:0,sampleIds:[],floraScanned:false,beaconActive:false,returned:false,sporesObserved:false,ecologicalTracesObserved:false,ancientEchoHeard:false,pollinationObserved:false,pollinationVisits:0,grazingObserved:false,floraRecords:[],seedlingRecords:[],seedDispersalObserved:false,predatorObserved:false,shelterObserved:false,cooperativeForagingObserved:false,socialSignalsObserved:false,familyObserved:false,protectiveObserved:false,juvenileGrowth:0,juvenileLearned:false,juvenileMatured:false,seasonalMigrationObserved:false,seasonalBloomObserved:false,foodWebObserved:false,biodiversityObserved:false,speciesSightings:[]};
+let planetData={samples:0,sampleIds:[],floraScanned:false,beaconActive:false,returned:false,sporesObserved:false,ecologicalTracesObserved:false,ancientEchoHeard:false,pollinationObserved:false,pollinationVisits:0,grazingObserved:false,floraRecords:[],seedlingRecords:[],seedDispersalObserved:false,predatorObserved:false,shelterObserved:false,cooperativeForagingObserved:false,socialSignalsObserved:false,familyObserved:false,protectiveObserved:false,juvenileGrowth:0,juvenileLearned:false,juvenileMatured:false,seasonalMigrationObserved:false,seasonalBloomObserved:false,foodWebObserved:false,biodiversityObserved:false,speciesSightings:[],interSpeciesBonds:[],interspeciesObserved:false};
 // BULK 72 • A small pooled seed bank: reusable geometry, bounded particles and persistent saplings.
 const seedlingPool=Array.from({length:8},(_,i)=>{const group=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.035,.24,6),plantStemMat);stem.position.y=.12;group.add(stem);for(let j=0;j<3;j++){const leaf=new THREE.Mesh(plantLeafGeo,plantLeafMats[(i+j)%plantLeafMats.length]);leaf.position.set((j-1)*.075,.2+j*.035,((j%2)*.08)-.04);leaf.scale.set(.25,.62,.2);group.add(leaf)}group.visible=false;planetSurface.add(group);return {group,active:false,species:i%4,age:0,phase:i*1.9}});
 const seedParticleCount=20,seedPositions=new Float32Array(seedParticleCount*3),seedVelocity=Array.from({length:seedParticleCount},()=>new THREE.Vector3()),seedLife=new Float32Array(seedParticleCount),seedSpecies=new Uint8Array(seedParticleCount),seedGeometry=new THREE.BufferGeometry();
@@ -1010,6 +1010,34 @@ for(const animal of wildlifeActors){
    const px=peer.group.position.x-animal.group.position.x,pz=peer.group.position.z-animal.group.position.z,pd=Math.hypot(px,pz);
    socialCenterX+=peer.group.position.x;socialCenterZ+=peer.group.position.z;socialCount++;
    if(pd<socialDistance){socialDistance=pd;socialPeer=peer}
+  }
+  // BULK 80 • Cross-species recognition: cautious neighbours can build trust without losing their own routines.
+  if(socialPeer&&socialPeer.speciesIndex!==animal.speciesIndex&&socialDistance<2.85&&dist>fearRadius+2.2&&!stormActive&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&socialPeer.state!=='flee'&&socialPeer.state!=='protect'&&socialPeer.state!=='shelter'&&elapsed>=(animal.memoryThreatUntil||0)&&elapsed>=(socialPeer.memoryThreatUntil||0)&&elapsed>=(animal.interSpeciesCheckAt||0)&&elapsed>=(socialPeer.interSpeciesCheckAt||0)){
+   const a=Math.min(animal.speciesIndex,socialPeer.speciesIndex),b=Math.max(animal.speciesIndex,socialPeer.speciesIndex),pairKey=a+'-'+b;
+   const affinities=[[1,.82,.42],[.82,1,.58],[.42,.58,1]],compatibility=affinities[a]?.[b]??.5;
+   const bonds=planetData.interSpeciesBonds||(planetData.interSpeciesBonds=[]);
+   let bond=bonds.find(entry=>entry.key===pairKey);
+   if(!bond){bond={key:pairKey,speciesA:a,speciesB:b,trust:.12,meetings:0,cooperationObserved:false};bonds.push(bond)}
+   animal.interSpeciesCheckAt=elapsed+13+animal.phase%4;
+   socialPeer.interSpeciesCheckAt=elapsed+13+socialPeer.phase%4;
+   bond.meetings=Math.min(999,(bond.meetings||0)+1);
+   bond.trust=THREE.MathUtils.clamp((bond.trust||.12)+(compatibility>=.55?.055:-.012),.08,.96);
+   animal.interSpeciesPeer=socialPeer.speciesIndex;socialPeer.interSpeciesPeer=animal.speciesIndex;
+   animal.socialUntil=elapsed+1.8;socialPeer.socialUntil=Math.max(socialPeer.socialUntil||0,elapsed+1.8);
+   animal.socialPeerX=socialPeer.group.position.x;animal.socialPeerZ=socialPeer.group.position.z;
+   socialPeer.socialPeerX=animal.group.position.x;socialPeer.socialPeerZ=animal.group.position.z;
+   const gestures=['crest-dip','fin-flare','tail-wave'];
+   animal.interSpeciesGesture=gestures[socialPeer.speciesIndex]||'greet';
+   socialPeer.interSpeciesGesture=gestures[animal.speciesIndex]||'greet';
+   animal.socialSignal=compatibility>=.55?'recognise':'cautious';
+   socialPeer.socialSignal=animal.socialSignal;
+   if(compatibility>=.55&&bond.trust>.42){
+    animal.callUntil=elapsed+1.25;socialPeer.callUntil=elapsed+1.25;
+    if(animal.state==='wander'&&socialPeer.state==='graze'){animal.followForageUntil=elapsed+4;animal.followForageX=socialPeer.sharedForageX;animal.followForageZ=socialPeer.sharedForageZ}
+    if(socialPeer.state==='wander'&&animal.state==='graze'){socialPeer.followForageUntil=elapsed+4;socialPeer.followForageX=animal.sharedForageX;socialPeer.followForageZ=animal.sharedForageZ}
+    if(!bond.cooperationObserved&&bond.trust>.58){bond.cooperationObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'interspecies cooperation','two distinct native species developed a calm recognition bond and shared a feeding opportunity');reward('Interspecies relationship documented • Native species cooperated',20,12);updateUI()}
+   }
+   if(!planetData.interspeciesObserved){planetData.interspeciesObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'interspecies recognition','observed two different native species recognise one another through distinct body-language signals');updateUI()}
   }
   if(socialPeer&&socialDistance<2.7&&dist>fearRadius+2&&elapsed>=(animal.memoryThreatUntil||0)&&elapsed>=(animal.socialCooldownUntil||0)&&!stormActive){
    animal.socialUntil=elapsed+1.65;animal.socialCooldownUntil=elapsed+11+animal.phase*1.4;
