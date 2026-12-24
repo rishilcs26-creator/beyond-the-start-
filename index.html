@@ -774,12 +774,18 @@ if(currentArea==='PLANET SURFACE'){
   let interest=null;
   if(!doingFieldwork&&member.role==='ENGINEER'){
    interest=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<17)||null;
-  }else if(!doingFieldwork&&member.role==='XENOECOLOGIST'&&!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<17){
-   interest=flora;
+  }else if(!doingFieldwork&&member.role==='XENOECOLOGIST'){
+   const floraDistance=member.model.position.distanceTo(flora.position);
+   const traceWorld=traceBeacon.getWorldPosition(new THREE.Vector3());
+   const traceDistance=member.model.position.distanceTo(traceWorld);
+   if(!planetData.floraScanned&&floraDistance<17)interest=flora;
+   else if(!planetData.ecologicalTracesObserved&&traceDistance<17)interest=traceBeacon;
   }
   if(interest&&playerDist<12){
-   const ix=interest.position.x-member.model.position.x,iz=interest.position.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
-   member.aiTargetX=interest.position.x-ix/il*2.4;member.aiTargetZ=interest.position.z-iz/il*2.4;
+   // Resolve nested discoveries in world space; the trail beacon is parented under ecologyTrace.
+   const interestWorld=interest.getWorldPosition(new THREE.Vector3());
+   const ix=interestWorld.x-member.model.position.x,iz=interestWorld.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
+   member.aiTargetX=interestWorld.x-ix/il*2.4;member.aiTargetZ=interestWorld.z-iz/il*2.4;
    member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
   }
   if(!member.aiNextDecision){member.aiNextDecision=elapsed+1.2+member.phase*.25;member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;member.aiIdleUntil=elapsed;}
