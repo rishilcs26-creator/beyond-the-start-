@@ -305,7 +305,7 @@ function startCaptainMoment(member){
 }
 // BUILD 51 • DISTINCT CREW IDENTITY, HABITS & PERSONAL OPINIONS.
 // These authored preferences make the same discovery feel different to each specialist.
-awayTeam.forEach(member=>{const m=member.mind;if(!m)return;m.identity=member.role==='ENGINEER'?{curiosityStyle:'analytical',riskTolerance:.68,fieldPriority:'structures',socialStyle:'dry-warm',favoriteDiscovery:'resonator',patience:.74}:{curiosityStyle:'intuitive',riskTolerance:.38,fieldPriority:'living systems',socialStyle:'expressive',favoriteDiscovery:'wildlife',patience:.91};m.habits=member.role==='ENGINEER'?{checkEquipment:true,inspectPatterns:true,quietIntervals:1.18}:{checkEquipment:false,inspectPatterns:false,quietIntervals:1.42};m.opinions=m.opinions||{lastDisagreement:'',agreement:0};});
+awayTeam.forEach(member=>{const m=member.mind;if(!m)return;m.identity=member.role==='ENGINEER'?{curiosityStyle:'analytical',riskTolerance:.68,fieldPriority:'structures',socialStyle:'dry-warm',favoriteDiscovery:'resonator',patience:.74}:{curiosityStyle:'intuitive',riskTolerance:.38,fieldPriority:'living systems',socialStyle:'expressive',favoriteDiscovery:'wildlife',patience:.91};m.habits=member.role==='ENGINEER'?{checkEquipment:true,inspectPatterns:true,quietIntervals:1.18}:{checkEquipment:false,inspectPatterns:false,quietIntervals:1.42};m.opinions=m.opinions||{lastDisagreement:'',agreement:0,sharedTalks:0,relationshipArc:'new'};m.opinions.sharedTalks=Number(m.opinions.sharedTalks)||0;m.opinions.relationshipArc=m.opinions.relationshipArc||'new';});
 function crewOpinion(member,event){const m=member?.mind;if(!m)return '';if(event==='resonator')return m.identity.curiosityStyle==='analytical'?'measure the signal before we decide what it means':'listen to what the place is telling us';if(event==='wildlife')return m.identity.riskTolerance>.55?'observe from a safe distance and map its movement':'give it room and let it choose whether to return';if(event==='discovery')return m.identity.fieldPriority==='structures'?'understand how it is built':'understand what depends on it';return 'take our time and learn from the place';}
 function rememberCrew(member,event,detail=''){
  const mind=member?.mind;if(!mind)return;
@@ -773,7 +773,16 @@ function startAwayTeamConversation(){
  const allMemories=awayTeam.flatMap(member=>(member.mind?.memories||[]).map(memory=>({...memory,member}))).filter(memory=>performance.now()/1000-memory.at<240).sort((a,b)=>b.at-a.at);
  const latest=allMemories[0],sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
  let pair;
- if(latest?.event==='resonator'){
+ // BUILD 53: shared history unlocks a continuing relationship arc, not a one-off random chat.
+ const sharedTalks=Math.max(sol.mind.opinions?.sharedTalks||0,tavi.mind.opinions?.sharedTalks||0);
+ const sharedBond=(sol.mind.bond+tavi.mind.bond)*.5;
+ if(sharedTalks>=3&&sharedBond>.22){
+  pair=[
+   {who:'Chief Engineer Sol',id:'sol',text:sharedTalks<6?'I used to think we were simply covering each other’s blind spots. Lately, I trust your instincts before I even finish the numbers.':'I have been keeping a record of our field decisions. The best ones are the moments when we made room for both points of view.'},
+   {who:'Tavi the Botanist',id:'tavi',text:sharedTalks<6?'That is what a good team feels like. We do not have to see a world the same way to care about what happens to it.':'I think this place has changed us a little. We arrived as specialists. Somewhere along the way, we became a crew.'}
+  ];
+  sol.mind.opinions.relationshipArc=tavi.mind.opinions.relationshipArc='trusted-partners';
+ }else if(latest?.event==='resonator'){
   pair=[{who:'Chief Engineer Sol',id:'sol',text:sol.mind.bond>.2?'I have been thinking about that signal again. It felt almost like someone trusted us enough to answer.':'I keep replaying the resonator readings. I still cannot explain why they felt so deliberate.'},{who:'Tavi the Botanist',id:'tavi',text:'Maybe it was not asking us to understand it straight away. Maybe it was simply saying that we are not alone here.'}];
  }else if(latest?.event==='wildlife'){
   pair=[{who:'Tavi the Botanist',id:'tavi',text:tavi.mind.bond>.2?'I keep wondering whether it recognised us. It stayed a little longer this time.':'I wish we knew what that creature made of us. It watched, then chose its own path.'},{who:'Chief Engineer Sol',id:'sol',text:'I liked that we did not chase it. Trust might be the most useful thing we can build out here.'}];
@@ -781,7 +790,7 @@ function startAwayTeamConversation(){
   pair=[{who:'Chief Engineer Sol',id:'sol',text:'That squall was rougher than the forecast suggested. I am glad everyone made it through.'},{who:'Tavi the Botanist',id:'tavi',text:'The quiet afterwards is beautiful. Listen—the wind is settling, and the little things are coming back.'}];
  }else if(latest?.event==='discovery'){
   pair=[{who:'Chief Engineer Sol',id:'sol',text:'I keep thinking about what we found. A small detail can change the whole picture.'},{who:'Tavi the Botanist',id:'tavi',text:'And it is better when we take our time. The planet gives us more when we stop treating it like a checklist.'}];
- }else{
+ }else if(!pair){
   pair=awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
  }
  // BUILD 51: distinct viewpoints can create a gentle, respectful disagreement.
@@ -800,7 +809,7 @@ function startAwayTeamConversation(){
  if(pair.length===2&&event==='discovery'&&sol.mind.identity&&tavi.mind.identity){pair=[{...pair[0],text:sol.mind.identity.curiosityStyle==='analytical'?'I have already started comparing the readings. The pattern is more interesting than the sample itself.':pair[0].text},{...pair[1],text:tavi.mind.identity.curiosityStyle==='intuitive'?'I hope we remember how this place felt, not only what we collected.':pair[1].text}]}
  awayTeamChatBusy=true;let index=0;
  const next=()=>{
-  if(index>=pair.length){awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});awayTeamChatBusy=false;awayTeamChatNext=performance.now()/1000+34+Math.random()*26;updateUI();return}
+  if(index>=pair.length){awayTeam.forEach(m=>{if(m.actor){m.actor.talking=false}if(m.mind){m.mind.opinions.sharedTalks=(m.mind.opinions.sharedTalks||0)+1;m.mind.opinions.relationshipArc=m.mind.opinions.sharedTalks>=3&&m.mind.bond>.22?'trusted-partners':m.mind.opinions.relationshipArc||'new';rememberCrew(m,'crew-conversation',m.mind.opinions.relationshipArc)}});awayTeamChatBusy=false;awayTeamChatNext=performance.now()/1000+72+Math.random()*38;updateUI();return}
   const line=pair[index++],member=awayTeam.find(m=>m.name===line.who);
   awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});
   if(member?.actor)member.actor.talking=true;
@@ -1131,7 +1140,7 @@ if(currentArea==='PLANET SURFACE'){
  // Crew members occasionally share observations when they are close enough to talk.
  const sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
  if(sol&&tavi&&sol.model.visible&&tavi.model.visible&&!awayTeamChatBusy&&elapsed>awayTeamChatNext&&sol.model.position.distanceTo(tavi.model.position)<5.8&&!sol.fieldTaskTarget&&!tavi.fieldTaskTarget&&document.getElementById('dialogueOverlay').style.display!=='flex'&&(!('speechSynthesis' in window)||!window.speechSynthesis.speaking)){
-  awayTeamChatNext=elapsed+38+Math.random()*22;startAwayTeamConversation();
+  awayTeamChatNext=elapsed+72+Math.random()*38;startAwayTeamConversation();
  }
  // BUILD 37 • VISIBLE COMPANION FIELD INVESTIGATIONS.
  // Specialists pause, face a discovery and perform a short scan before logging it.
