@@ -563,7 +563,7 @@ const nightMoths=[];
 for(let i=0;i<6;i++){const group=new THREE.Group(),body=new THREE.Mesh(nightMothBodyGeo,nightMothBodyMat),left=new THREE.Mesh(nightMothWingGeo,nightMothWingMat),right=new THREE.Mesh(nightMothWingGeo,nightMothWingMat);left.position.set(-.105,.035,0);right.position.set(.105,.035,0);left.scale.set(1.1,.55,.8);right.scale.set(1.1,.55,.8);group.add(body,left,right);group.visible=false;planetSurface.add(group);nightMoths.push({group,left,right,phase:i*1.047,targetIndex:(i*2)%alienPlants.length,speed:.42+(i%3)*.08,nextTargetAt:0,nextVisitAt:0})}
 
 const savedDayPhase=Number(planetData.dayCycle?.phase);
-const planetDayCycle={phase:THREE.MathUtils.clamp(Number.isFinite(savedDayPhase)?savedDayPhase:.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0};
+const planetDayCycle={phase:THREE.MathUtils.clamp(Number.isFinite(savedDayPhase)?savedDayPhase:.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0,restored:false};
 const planetNightFactor=()=>planetDayCycle.night,planetNightGlowColor=new THREE.Color(0xc3edff),planetDayColor=new THREE.Color(0xffe0ad),planetDuskColor=new THREE.Color(0xffa875);
 planetSurface.add(planetDayKey.target);planetDayKey.target.position.set(surfaceCenter.x,0,surfaceCenter.z);
 
@@ -1029,6 +1029,7 @@ const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraD
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const planetWind=currentArea==='PLANET SURFACE';
 if(planetWind){
+ if(!planetDayCycle.restored){const savedPhase=Number(planetData.dayCycle?.phase);if(Number.isFinite(savedPhase))planetDayCycle.phase=THREE.MathUtils.clamp(savedPhase,0,.9999);planetDayCycle.cycles=Math.max(0,Number(planetData.dayCycle?.cycles)||planetDayCycle.cycles);planetDayCycle.restored=true}
  const previousPhase=planetDayCycle.phase;
  planetDayCycle.phase=(planetDayCycle.phase+dt/600)%1;
  if(planetDayCycle.phase<previousPhase)planetDayCycle.cycles=Math.min(9999,planetDayCycle.cycles+1);
