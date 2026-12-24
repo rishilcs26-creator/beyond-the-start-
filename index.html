@@ -1129,6 +1129,8 @@ function validatePortableCampaign(value){
  if(value.saveVersion!=null&&(!Number.isInteger(Number(value.saveVersion))||Number(value.saveVersion)<0||Number(value.saveVersion)>2))return 'This save was created by an unsupported newer version.';
  if(value.playerName!=null&&(typeof value.playerName!=='string'||value.playerName.length>18))return 'The captain profile is invalid.';
  if(value.planetData!=null&&(typeof value.planetData!=='object'||Array.isArray(value.planetData)))return 'The planetary expedition data is malformed.';
+ if(value.planetData?.playerPet!=null&&(typeof value.planetData.playerPet!=='object'||Array.isArray(value.planetData.playerPet)))return 'The alien companion record is malformed.';
+ if(value.planetData?.playerPet?.kind!=null&&!['glider','mossback','sprout'].includes(value.planetData.playerPet.kind))return 'The selected alien companion is unsupported.';
  if(value.crewMind!=null&&(!Array.isArray(value.crewMind)||value.crewMind.length>32))return 'The crew memory data is malformed.';
  if(value.skills!=null&&(typeof value.skills!=='object'||Array.isArray(value.skills)))return 'The skill record is malformed.';
  if(value.commandAssignments!=null&&!Array.isArray(value.commandAssignments))return 'The crew assignment record is malformed.';
@@ -1160,6 +1162,7 @@ function importPortableCampaign(file){
   localStorage.setItem('beyondStarsSave',serialized);
   const verifyRaw=localStorage.getItem('beyondStarsSave'),verify=JSON.parse(verifyRaw||'null');
   if(!verify||verifyRaw!==serialized||JSON.stringify(verify)!==serialized)throw new Error('Imported save read-back verification failed');
+  const importedPetKind=verify.planetData?.playerPet?.kind;if(importedPetKind&&['glider','mossback','sprout'].includes(importedPetKind))localStorage.setItem('aurora-pet-choice',importedPetKind);
   localStorage.removeItem(stagingKey);staged=false;
   toast('EXPEDITION IMPORTED · REOPENING AURORA');setTimeout(()=>window.location.reload(),900);
  }catch(error){
