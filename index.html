@@ -924,8 +924,9 @@ function readAuroraSave(){
  window.__auroraSaveSource='NEW EXPEDITION';return null;
 }
 function writeAuroraSave(data){
- const previous=localStorage.getItem('beyondStarsSave'),payload={...data,saveVersion:3,savedAt:Date.now()};
+ let previous=null;const payload={...data,saveVersion:3,savedAt:Date.now()};
  try{
+  previous=localStorage.getItem('beyondStarsSave');
   localStorage.setItem('beyondStarsSave',JSON.stringify(payload));
   if(previous){try{const parsed=JSON.parse(previous);if(parsed&&typeof parsed==='object')localStorage.setItem('beyondStarsBackup',previous)}catch(e){}}
   window.__auroraSaveStatus='SAVED';const status=document.getElementById('saveStatus');if(status)status.textContent='Local save: secure · '+new Date(payload.savedAt).toLocaleTimeString();
