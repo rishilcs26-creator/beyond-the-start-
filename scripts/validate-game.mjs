@@ -31,10 +31,11 @@ for (let index = 0; index < tags.length; index++) {
     checked++;
     continue;
   }
+  if (type === 'module') modules++;
   const args = type === 'module' ? ['--check','--input-type=module'] : ['--check'];
   const result = spawnSync(process.execPath, args, { input: source, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   if (result.status !== 0) fail('Inline script ' + index + ' failed Node syntax validation:\n' + (result.stderr || result.stdout || 'Unknown parser error'));
-  else { checked++; if (type === 'module') modules++; }
+  else checked++;
 }
 if (modules !== 1) fail('Expected one main ES module, found ' + modules + '.');
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
