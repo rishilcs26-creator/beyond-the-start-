@@ -60,6 +60,9 @@ else {
     assert.match(validate({ deepSpaceJournal: Array.from({ length: 13 }, () => ({ kind: 'comet', description: 'A', origin: 'AURORA', at: new Date().toISOString() })) }), /deep-space sightings journal/i);
     assert.match(validate({ deepSpaceJournal: [{ kind: 'unknown', description: 'A', origin: 'AURORA', at: new Date().toISOString() }] }), /deep-space sightings journal/i);
     assert.equal(validate({ deepSpaceJournal: [{ kind: 'comet', description: 'A pale comet.', origin: 'AURORA', at: new Date().toISOString() }] }), '');
+    assert.equal(validate({ planetData: { playerPet: { kind: 'mossback' } } }), '');
+    assert.match(validate({ planetData: { playerPet: { kind: 'unknown' } } }), /alien companion is unsupported/i);
+    assert.match(validate({ planetData: { playerPet: [] } }), /alien companion record is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
   } catch (error) {
