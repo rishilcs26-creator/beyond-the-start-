@@ -863,8 +863,25 @@ if(currentArea==='PLANET SURFACE'){
    member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
   }
   if(!member.aiNextDecision){member.aiNextDecision=elapsed+1.2+member.phase*.25;member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;member.aiIdleUntil=elapsed;}
+  // BUILD 45 • Companions quietly observe nearby fauna instead of treating every moment as follow/wander time.
+  if(!doingFieldwork&&!interest&&!stormActive&&(!member.bioObserveUntil||member.bioObserveUntil<=elapsed)&&(!member.bioObserveNext||elapsed>=member.bioObserveNext)){
+   let observation=null,observationDistance=9.2;
+   for(const animal of wildlifeActors){
+    if(!animal.group.visible||(animal.rare&&!planetData.beaconActive))continue;
+    const distance=member.model.position.distanceTo(animal.group.position);
+    if(distance>4.8&&distance<observationDistance){observation=animal;observationDistance=distance}
+   }
+   if(observation){
+    member.bioObserveTarget=observation;member.bioObserveUntil=elapsed+3.8;
+    member.bioObserveNext=elapsed+22+Math.random()*12;
+    member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
+    toast(member.name+' is observing native wildlife');
+   }
+  }
   if(!doingFieldwork){
-   if(stormActive){
+   if(member.bioObserveUntil>elapsed&&member.bioObserveTarget){
+    member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
+   }else if(stormActive){
     // During an ion-dust squall, the away team closes ranks around the captain.
     member.aiMode='storm-shelter';
     const shelterX=px+Math.cos(yaw)*member.offsetX*.62+Math.sin(yaw)*member.offsetZ*.62;
@@ -914,6 +931,16 @@ if(currentArea==='PLANET SURFACE'){
    if(member.actor.head){member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,Math.sin(idle*.48+member.phase)*.12,1.6,dt);member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,Math.sin(idle*.8)*.025,1.5,dt)}
    member.model.position.y=.015+Math.sin(idle*1.6)*.012;
   }
+  if(member.bioObserveUntil>elapsed&&member.bioObserveTarget){
+   const observed=member.bioObserveTarget.group,lookX=observed.position.x-member.model.position.x,lookZ=observed.position.z-member.model.position.z;
+   member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(lookX,lookZ),4.2,dt);
+   const scanBeat=.5+.5*Math.sin(elapsed*3.2+member.phase);
+   if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.09,3.2,dt);
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.34-scanBeat*.08,3.4,dt);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.48-scanBeat*.1,3.4,dt);
+   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,-.12,3,dt);
+   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,.12,3,dt);
+  }else if(member.bioObserveTarget){member.bioObserveTarget=null;member.bioObserveNext=elapsed+12+Math.random()*10;}
  }
  // Crew members occasionally share observations when they are close enough to talk.
  const sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
@@ -924,7 +951,7 @@ if(currentArea==='PLANET SURFACE'){
  // Specialists pause, face a discovery and perform a short scan before logging it.
  if(currentArea==='PLANET SURFACE'){
   for(const member of awayTeam){
-   if(!member.model.visible||member.fieldTaskDone)continue;
+   if(!member.model.visible)continue;
    let candidate=null,kind='';
    if(member.role==='ENGINEER'){
     candidate=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<3.6)||null;
