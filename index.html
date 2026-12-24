@@ -1099,8 +1099,16 @@ if(currentArea==='PLANET SURFACE'){
    const shelterPose=stormActive;
    member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,shelterPose?-.22:Math.sin(idle*1.15)*.035,shelterPose?3.8:3,dt);
    member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,shelterPose?-.22:Math.sin(idle*.92+1.4)*.035,shelterPose?3.8:3,dt);
-   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,shelterPose?-.16:-.045+Math.max(0,gesture)*.035,2,dt);
-   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,shelterPose?.16:.045-Math.max(0,-gesture)*.035,2,dt);
+   // BUILD 60: small role-specific idle gestures give each specialist a recognisable silhouette.
+   const engineer=member.role==='ENGINEER';
+   const gesturePulse=Math.max(0,Math.sin(idle*(engineer?.58:.43)+member.phase));
+   const leftIdlePose=shelterPose?-.16:engineer?-.045+Math.max(0,gesture)*.025:-.055+gesturePulse*.075;
+   const rightIdlePose=shelterPose?.16:engineer?.045-gesturePulse*.085:.045-Math.max(0,-gesture)*.025;
+   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,leftIdlePose,engineer?2.1:2.7,dt);
+   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,rightIdlePose,engineer?2.7:2.1,dt);
+   const roleGesture=engineer?Math.sin(idle*.58+member.phase)*.045:Math.sin(idle*.43+member.phase)*.035;
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,shelterPose?-.22:engineer?Math.sin(idle*1.15)*.035:roleGesture,2.6,dt);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,shelterPose?-.22:engineer?roleGesture:Math.sin(idle*.92+1.4)*.035,2.6,dt);
    if(shelterPose&&member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,.14,2.8,dt);
    if(member.actor.head){
     // BUILD 59: let the head lead attention toward the captain, with a soft limit so the neck never snaps around.
