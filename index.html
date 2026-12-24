@@ -655,6 +655,34 @@ function speakDialogueLine(text,who='crew',done=()=>{}){
  window.speechSynthesis.speak(utterance);
 }
 function toggleDialogueVoice(){dialogueVoiceOn=!dialogueVoiceOn;const b=document.getElementById('dialogueVoice');b.textContent=dialogueVoiceOn?'VOICE: ON':'VOICE: OFF';b.setAttribute('aria-pressed',String(dialogueVoiceOn));if(!dialogueVoiceOn&&'speechSynthesis' in window){window.speechSynthesis.cancel();if(activeDialogueActor)activeDialogueActor.talking=false;document.getElementById('dialogueSpeaker')?.classList.remove('speaking')}else if(activeDialogue){const script=dialogueScripts[activeDialogue.id],node=script.nodes[activeDialogue.node];if(node)speakDialogueLine(node.text)}}
+// BUILD 39 • AUTONOMOUS CREW-TO-CREW CONVERSATIONS.
+let awayTeamChatNext=0,awayTeamChatBusy=false;
+const awayTeamChatLines=[
+ [{who:'Chief Engineer Sol',id:'sol',text:'The mineral layers here are unusually clean. I want to compare them with our ship alloys.'},{who:'Tavi the Botanist',id:'tavi',text:'Only if you leave some for the local ecosystem. Those crystal beds are part of the habitat.'}],
+ [{who:'Tavi the Botanist',id:'tavi',text:'The light changes when the wind passes through these plants. They almost seem to answer it.'},{who:'Chief Engineer Sol',id:'sol',text:'I noticed. The whole valley has a measurable electrical rhythm.'}],
+ [{who:'Chief Engineer Sol',id:'sol',text:'I ran a quick structural estimate. That ridge could shelter a temporary field station.'},{who:'Tavi the Botanist',id:'tavi',text:'A good idea, as long as we build around the nesting grounds.'}],
+ [{who:'Tavi the Botanist',id:'tavi',text:'I keep finding signs that something large passed through here recently.'},{who:'Chief Engineer Sol',id:'sol',text:'Then I will keep the scanners warm. We should know what crossed our path.'}]
+];
+function startAwayTeamConversation(){
+ if(awayTeamChatBusy||!dialogueVoiceOn||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)||activeDialogue)return;
+ const pair=awayTeamChatLines[Math.floor(Math.random()*awayTeamChatLines.length)];
+ awayTeamChatBusy=true;let index=0;
+ const next=()=>{
+  if(index>=pair.length){awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});awayTeamChatBusy=false;awayTeamChatNext=performance.now()/1000+34+Math.random()*26;return}
+  const line=pair[index++],member=awayTeam.find(m=>m.name===line.who);
+  awayTeam.forEach(m=>{if(m.actor)m.actor.talking=false});
+  if(member?.actor)member.actor.talking=true;
+  toast(line.who+': “'+line.text+'”');
+  const utterance=new SpeechSynthesisUtterance(line.text),profile=dialogueVoiceProfiles[line.id];
+  utterance.lang='en-US';utterance.rate=profile?.rate??.94;utterance.pitch=profile?.pitch??1.04;utterance.volume=.88;
+  const voices=window.speechSynthesis.getVoices().filter(v=>/^en(-|_)/i.test(v.lang));
+  const preferred=voices.find(v=>profile?.voice.test(v.name))||voices.find(v=>/en-US/i.test(v.lang))||voices[0];if(preferred)utterance.voice=preferred;
+  utterance.onend=()=>{if(member?.actor)member.actor.talking=false;setTimeout(next,520)};
+  utterance.onerror=()=>{if(member?.actor)member.actor.talking=false;setTimeout(next,520)};
+  window.speechSynthesis.speak(utterance);
+ };
+ next();
+}
 function openDialogue(id){const script=dialogueScripts[id];if(!script)return;if('speechSynthesis' in window)window.speechSynthesis.cancel();activeDialogue={id,node:script.start};bindDialogueActor(id);document.getElementById('dialogueOverlay').style.display='flex';setScoreMood('tension');renderDialogue()}
 function renderDialogue(){if(!activeDialogue)return;const script=dialogueScripts[activeDialogue.id],node=script.nodes[activeDialogue.node];if(!node)return;document.getElementById('dialogueSpeaker').textContent=script.speaker;document.getElementById('dialogueScene').textContent=script.scene;document.getElementById('dialogueText').textContent=node.text;const wrap=document.getElementById('dialogueChoices');wrap.innerHTML='';node.choices.forEach(([label,next])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>chooseDialogue(next,label);wrap.appendChild(b)});speakDialogueLine(node.text,'crew')}
 function chooseDialogue(next,spokenReply=''){
@@ -742,6 +770,18 @@ if(currentArea==='PLANET SURFACE'){
   const followX=px+Math.cos(yaw)*member.offsetX+Math.sin(yaw)*member.offsetZ;
   const followZ=pz-Math.sin(yaw)*member.offsetX+Math.cos(yaw)*member.offsetZ;
   const doingFieldwork=!!member.fieldTaskTarget;
+  // Specialists independently notice nearby work instead of waiting for the captain to lead them there.
+  let interest=null;
+  if(!doingFieldwork&&member.role==='ENGINEER'){
+   interest=sampleNodes.find(node=>!node.userData.collected&&member.model.position.distanceTo(node.position)<17)||null;
+  }else if(!doingFieldwork&&member.role==='XENOECOLOGIST'&&!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<17){
+   interest=flora;
+  }
+  if(interest&&playerDist<12){
+   const ix=interest.position.x-member.model.position.x,iz=interest.position.z-member.model.position.z,il=Math.hypot(ix,iz)||1;
+   member.aiTargetX=interest.position.x-ix/il*2.4;member.aiTargetZ=interest.position.z-iz/il*2.4;
+   member.aiMode='investigate';member.aiNextDecision=elapsed+1.8;
+  }
   if(!member.aiNextDecision){member.aiNextDecision=elapsed+1.2+member.phase*.25;member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;member.aiIdleUntil=elapsed;}
   if(!doingFieldwork){
    if(playerDist>10.5){
@@ -786,6 +826,11 @@ if(currentArea==='PLANET SURFACE'){
    if(member.actor.head){member.actor.head.rotation.y=THREE.MathUtils.damp(member.actor.head.rotation.y,Math.sin(idle*.48+member.phase)*.12,1.6,dt);member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,Math.sin(idle*.8)*.025,1.5,dt)}
    member.model.position.y=.015+Math.sin(idle*1.6)*.012;
   }
+ }
+ // Crew members occasionally share observations when they are close enough to talk.
+ const sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
+ if(sol&&tavi&&sol.model.visible&&tavi.model.visible&&!awayTeamChatBusy&&elapsed>awayTeamChatNext&&sol.model.position.distanceTo(tavi.model.position)<5.8&&!sol.fieldTaskTarget&&!tavi.fieldTaskTarget&&document.getElementById('dialogueOverlay').style.display!=='flex'&&(!('speechSynthesis' in window)||!window.speechSynthesis.speaking)){
+  awayTeamChatNext=elapsed+38+Math.random()*22;startAwayTeamConversation();
  }
  // BUILD 37 • VISIBLE COMPANION FIELD INVESTIGATIONS.
  // Specialists pause, face a discovery and perform a short scan before logging it.
