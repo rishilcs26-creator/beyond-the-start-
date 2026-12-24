@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import assert from 'node:assert/strict';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
@@ -38,4 +40,31 @@ for (let index = 0; index < tags.length; index++) {
   else checked++;
 }
 if (modules !== 1) fail('Expected one main ES module, found ' + modules + '.');
+
+const validatorStart = html.indexOf('function validatePortableCampaign(');
+const validatorEnd = html.indexOf('function exportPortableCampaign', validatorStart);
+if (validatorStart < 0 || validatorEnd < 0) fail('Portable campaign validator could not be isolated for tests.');
+else {
+  const isolated = html.slice(validatorStart, validatorEnd) + ';globalThis.validatePortableCampaign = validatePortableCampaign;';
+  const sandbox = {};
+  try {
+    runInNewContext(isolated, sandbox, { timeout: 1000 });
+    const validate = sandbox.validatePortableCampaign;
+    assert.equal(validate({ playerName: 'Cadet', saveVersion: 2, planetData: { worldProfiles: {} } }), '');
+    assert.equal(validate({ playerName: 'Legacy Captain' }), '');
+    assert.match(validate({ saveVersion: 3 }), /unsupported newer version/i);
+    assert.match(validate({ credits: -1 }), /credit balance/i);
+    assert.match(validate({ skills: [] }), /skill record/i);
+    assert.match(validate({ crewMind: {} }), /crew memory/i);
+    assert.match(validate({ planetData: { worldProfiles: { 50: {} } } }), /planetary archive entry/i);
+    assert.match(validate({ deepSpaceJournal: Array.from({ length: 13 }, () => ({ kind: 'comet', description: 'A', origin: 'AURORA', at: new Date().toISOString() })) }), /deep-space sightings journal/i);
+    assert.match(validate({ deepSpaceJournal: [{ kind: 'unknown', description: 'A', origin: 'AURORA', at: new Date().toISOString() }] }), /deep-space sightings journal/i);
+    assert.equal(validate({ deepSpaceJournal: [{ kind: 'comet', description: 'A pale comet.', origin: 'AURORA', at: new Date().toISOString() }] }), '');
+    checked++;
+    console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
+  } catch (error) {
+    fail('Portable campaign validation tests failed: ' + error.message);
+  }
+}
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
