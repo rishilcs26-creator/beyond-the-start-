@@ -63,6 +63,9 @@ else {
     assert.equal(validate({ planetData: { playerPet: { kind: 'mossback' } } }), '');
     assert.match(validate({ planetData: { playerPet: { kind: 'unknown' } } }), /alien companion is unsupported/i);
     assert.match(validate({ planetData: { playerPet: [] } }), /alien companion record is malformed/i);
+    assert.equal(validate({ planetData: { speciesEncountered: [0, 2] } }), '');
+    assert.match(validate({ planetData: { speciesEncountered: [50] } }), /species encounter record is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncountered: ['invalid'] } } } }), /planetary species encounter record is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
   } catch (error) {
