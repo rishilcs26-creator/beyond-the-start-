@@ -814,7 +814,18 @@ const biomePalettes=[
  {ground:0x9b8060,atmosphere:.013,accent:0xa88b66,rock:0x655847,pale:0xc6ad88,crystal:0xe0d19b,sky:0x514c53,fog:0x292832},
  {ground:0x77708f,atmosphere:.015,accent:0x8a77a4,rock:0x4c435d,pale:0xb2a2c2,crystal:0xc8a9ed,sky:0x39324f,fog:0x1e1a31}
 ];
-function applyWorldBiome(index){const biome=index%biomePalettes.length,p=biomePalettes[biome];currentWorldName=planetNames[index];scene.fog.density=p.atmosphere;groundMaterial.color.setHex(p.ground);terrainAccent.color.setHex(p.accent);rockMat.color.setHex(p.rock);paleRock.color.setHex(p.pale);crystalMat.color.setHex(p.crystal);crystalMat.emissive.setHex(p.crystal);surfaceDome.material.color.setHex(p.sky);planetSkyBaseColor.setHex(p.sky);stormMaterial.color.setHex(p.pale);scene.fog.color.setHex(p.fog);scene.background=new THREE.Color(p.fog);document.getElementById('travelLand').style.display='inline-flex';}
+function applyWorldBiome(index){
+ const biome=index%biomePalettes.length,p=biomePalettes[biome];currentWorldName=planetNames[index];
+ scene.fog.density=p.atmosphere;groundMaterial.color.setHex(p.ground);terrainAccent.color.setHex(p.accent);rockMat.color.setHex(p.rock);paleRock.color.setHex(p.pale);crystalMat.color.setHex(p.crystal);crystalMat.emissive.setHex(p.crystal);surfaceDome.material.color.setHex(p.sky);planetSkyBaseColor.setHex(p.sky);stormMaterial.color.setHex(p.pale);scene.fog.color.setHex(p.fog);scene.background=new THREE.Color(p.fog);
+ // Carry each world's mineral and atmospheric identity into its living shoreline and flora.
+ const crystalTone=new THREE.Color(p.crystal),paleTone=new THREE.Color(p.pale),accentTone=new THREE.Color(p.accent);
+ plantLeafMats.forEach((material,i)=>{material.color.copy(crystalTone).lerp(paleTone,i*.24);material.emissive.copy(crystalTone).multiplyScalar(.22+i*.08);});
+ plantStemMat.color.copy(new THREE.Color(p.rock)).lerp(accentTone,.3);plantGlowMat.color.copy(crystalTone).lerp(new THREE.Color(0xffffff),.35);
+ oasisWaterMat.color.copy(crystalTone).lerp(new THREE.Color(p.sky),.42);oasisRimMat.color.setHex(p.rock);
+ reedStemMat.color.copy(accentTone).lerp(new THREE.Color(p.rock),.42);reedLeafMat.color.copy(paleTone).lerp(accentTone,.3);padMat.color.copy(crystalTone).lerp(accentTone,.48);shoreBloomMat.color.copy(crystalTone).lerp(new THREE.Color(0xffffff),.2);shoreBloomMat.emissive.copy(crystalTone).multiplyScalar(.3);
+ aquaticMats.forEach((material,i)=>{material.color.copy(crystalTone).lerp(i===1?paleTone:accentTone,i===0?.16:.34);material.emissive.copy(crystalTone).multiplyScalar(.18);});
+ document.getElementById('travelLand').style.display='inline-flex';
+}
 function landOnSelectedWorld(){if(!travelArrived)return;if(currentArea==='PLANET SURFACE'&&Number(planetData.currentWorldIndex)!==travelTargetIndex)saveCurrentWorldProfile();applyWorldBiome(travelTargetIndex);restoreWorldProfile(travelTargetIndex);planetData.currentWorldName=currentWorldName;planetData.currentWorldIndex=travelTargetIndex;travelOpen=false;travelOverlay.style.display='none';travelWarp=false;document.getElementById('travelWarp').setAttribute('aria-pressed','false');document.getElementById('travelLand').style.display='none';teleportTo('PLANET SURFACE',surfaceCenter.x,surfaceCenter.z-2);awayTeam.forEach(member=>{member.model.visible=true;member.model.position.set(playerAvatar.position.x+member.offsetX,.0,playerAvatar.position.z+member.offsetZ);member.model.rotation.y=0});document.getElementById('missiontext').textContent='LANDING BRIEF • '+currentWorldName+' / '+travelPlanets[travelTargetIndex].biome+'. Sol is ready to examine terrain and resources; Tavi is studying native life. Explore at your own pace and lead the expedition.';toast('LANDING COMPLETE • '+currentWorldName.toUpperCase()+' • SOL & TAVI DEPLOYED');}
 document.getElementById('travelLand').addEventListener('click',landOnSelectedWorld);
 
@@ -839,7 +850,7 @@ function drawExpeditionAtlas(){
  const px=mapX(playerAvatar.position.x),py=mapY(playerAvatar.position.z);ctx.save();ctx.translate(px,py);ctx.rotate(-playerAvatar.rotation.y);ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,8);ctx.lineTo(0,4);ctx.lineTo(-8,8);ctx.closePath();ctx.fillStyle='#fff4cf';ctx.shadowColor='#fff4cf';ctx.shadowBlur=12;ctx.fill();ctx.restore();
  ctx.fillStyle='rgba(230,244,246,.9)';ctx.font='700 12px Orbitron';ctx.fillText('N',w-28,24);ctx.beginPath();ctx.moveTo(w-23,32);ctx.lineTo(w-29,43);ctx.lineTo(w-17,43);ctx.closePath();ctx.fill();
  ctx.font='600 10px DM Sans';ctx.fillStyle='rgba(205,228,233,.72)';ctx.fillText('FIELD GRID · 112 × 112',14,h-14);
- document.getElementById('atlasWorldLabel').textContent=(currentWorldName||'UNKNOWN WORLD').toUpperCase()+' · LOCAL SURFACE';
+ const worldIndex=Number(planetData.currentWorldIndex)||0;document.getElementById('atlasWorldLabel').textContent=(currentWorldName||'UNKNOWN WORLD').toUpperCase()+' · '+(travelPlanets[worldIndex]?.biome||'LOCAL SURFACE').toUpperCase();
 }
 function openExpeditionAtlas(){document.getElementById('settingsOverlay').style.display='none';if(currentArea!=='PLANET SURFACE'){toast('The planetary atlas is available after landing');return}atlasOpen=true;atlasNextDraw=0;document.getElementById('atlasOverlay').style.display='grid';drawExpeditionAtlas()}
 function closeExpeditionAtlas(){atlasOpen=false;document.getElementById('atlasOverlay').style.display='none'}
