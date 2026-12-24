@@ -713,7 +713,7 @@ for(let i=0;i<42;i++){const x=rockTextureRand()*512,y=rockTextureRand()*512;rock
 const rockSurfaceTexture=new THREE.CanvasTexture(rockCanvas);rockSurfaceTexture.colorSpace=THREE.SRGBColorSpace;rockSurfaceTexture.wrapS=rockSurfaceTexture.wrapT=THREE.RepeatWrapping;rockSurfaceTexture.repeat.set(1.4,1.4);rockSurfaceTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileGPU?2:4);
 for(const geologyMaterial of [rockMat,paleRock,...formationMats]){geologyMaterial.map=rockSurfaceTexture;geologyMaterial.bumpMap=rockSurfaceTexture;geologyMaterial.bumpScale=mobileGPU?.055:.085;geologyMaterial.roughness=.91;geologyMaterial.needsUpdate=true}
 const formationGeo=[new THREE.DodecahedronGeometry(.82,0),new THREE.IcosahedronGeometry(.58,0),new THREE.DodecahedronGeometry(.38,0)];
-let geologySeed=2509;const geologyRand=()=>{geologySeed=(geologySeed*1664525+1013904223)>>>0;return geologySeed/4294967296};
+let geologySeed=2509;const geologyRand=()=>{geologySeed=(geologySeed*1664525+1013904223)>>>0;return geologySeed/4294967296};const geologyFormations=[];
 for(let i=0;i<15;i++){
  const a=i*2.399,r=15+(i%5)*5.1,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
  const count=2+(i%3),baseMat=formationMats[i%formationMats.length];
@@ -725,17 +725,17 @@ for(let i=0;i<15;i++){
   const rock=prop(planetSurface,geo,baseMat,surfaceCenter.x+tx,terrainHeightAt(tx,tz)+size*.42,surfaceCenter.z+tz);
   rock.rotation.set(geologyRand()*.7,geologyRand()*Math.PI*2,geologyRand()*.55);
   rock.scale.set(size*(.8+geologyRand()*.45),size*(.55+geologyRand()*.5),size*(.8+geologyRand()*.4));
-  rock.castShadow=!mobileGPU;rock.receiveShadow=true;
+  geologyFormations.push({mesh:rock,baseX:tx,baseZ:tz,baseSize:size,baseRotation:rock.rotation.clone(),baseScale:rock.scale.clone()});rock.castShadow=!mobileGPU;rock.receiveShadow=true;
  }
 }
 // Fine gravel is instanced to add scale without creating dozens of separate draw calls.
 const gravelCount=mobileGPU?58:112,gravelGeo=new THREE.IcosahedronGeometry(.12,0),gravelMat=mat(0x8a7d82,.98);
-const gravel=new THREE.InstancedMesh(gravelGeo,gravelMat,gravelCount),gravelDummy=new THREE.Object3D();
+const gravel=new THREE.InstancedMesh(gravelGeo,gravelMat,gravelCount),gravelDummy=new THREE.Object3D(),gravelRecords=[];
 for(let i=0;i<gravelCount;i++){
  const a=geologyRand()*Math.PI*2,r=9+geologyRand()*40,tx=Math.cos(a)*r,tz=Math.sin(a)*r,size=.35+geologyRand()*.9;
  gravelDummy.position.set(surfaceCenter.x+tx,terrainHeightAt(tx,tz)+.025,surfaceCenter.z+tz);
  gravelDummy.rotation.set(geologyRand()*2,geologyRand()*Math.PI*2,geologyRand()*2);
- gravelDummy.scale.set(size,.45*size,size);gravelDummy.updateMatrix();gravel.setMatrixAt(i,gravelDummy.matrix);
+ gravelDummy.scale.set(size,.45*size,size);gravelDummy.updateMatrix();gravel.setMatrixAt(i,gravelDummy.matrix);gravelRecords.push({tx,tz,size,rx:gravelDummy.rotation.x,ry:gravelDummy.rotation.y,rz:gravelDummy.rotation.z});
 }
 gravel.instanceMatrix.needsUpdate=true;gravel.receiveShadow=true;planetSurface.add(gravel);
 // BUILD 17 • Small native fauna wander the landing zone and retreat when approached.
@@ -903,6 +903,12 @@ function applyWorldBiome(index){
  const baseTerrain=terrainProfiles[biome],worldSeed=((index+1)*2654435761)>>>0,phaseX=(worldSeed%10000)/10000*Math.PI*2,phaseZ=((worldSeed>>>10)%10000)/10000*Math.PI*2;activeTerrainProfile={...baseTerrain,ridge:baseTerrain.ridge*(.9+variant*.05),frequency:baseTerrain.frequency*(.92+variant*.04),basin:baseTerrain.basin*(1.08-variant*.04),detail:baseTerrain.detail*(.82+variant*.12),phaseX,phaseZ};const terrainColors=terrainGeo.attributes.color,lowTerrain=new THREE.Color(p.rock),midTerrain=new THREE.Color(p.ground),highTerrain=new THREE.Color(p.pale),terrainColor=new THREE.Color();
  for(let i=0;i<terrainPos.count;i++){const x=terrainPos.getX(i),z=terrainPos.getZ(i),height=terrainHeightForProfile(x,z,activeTerrainProfile)+.08;terrainPos.setY(i,height);const blend=THREE.MathUtils.clamp((height+.42)/.95,0,1);terrainColor.copy(lowTerrain).lerp(midTerrain,blend).lerp(highTerrain,THREE.MathUtils.clamp((height-.18)*.22,0,.2));const at=i*3;terrainColors.array[at]=terrainColor.r;terrainColors.array[at+1]=terrainColor.g;terrainColors.array[at+2]=terrainColor.b}
  terrainPos.needsUpdate=true;terrainColors.needsUpdate=true;terrainGeo.computeVertexNormals();terrainGeo.computeBoundingSphere();
+ // Re-seat the pooled geology and instanced regolith on the destination's seeded contours.
+ const landscapeScale=.92+variant*.04;
+ geologyFormations.forEach(record=>{const tx=(record.baseX*habitatCos-record.baseZ*habitatSin)*landscapeScale+habitatShiftX*1.4,tz=(record.baseX*habitatSin+record.baseZ*habitatCos)*landscapeScale+habitatShiftZ*1.4;record.mesh.position.set(surfaceCenter.x+tx,terrainHeightAt(tx,tz)+record.baseSize*.42,surfaceCenter.z+tz);record.mesh.rotation.copy(record.baseRotation);record.mesh.rotation.y+=habitatAngle*.22;record.mesh.scale.copy(record.baseScale).multiplyScalar(.94+variant*.03)});
+ for(let i=0;i<gravelRecords.length;i++){const record=gravelRecords[i],tx=(record.tx*habitatCos-record.tz*habitatSin)*landscapeScale+habitatShiftX*1.4,tz=(record.tx*habitatSin+record.tz*habitatCos)*landscapeScale+habitatShiftZ*1.4;gravelDummy.position.set(surfaceCenter.x+tx,terrainHeightAt(tx,tz)+.025,surfaceCenter.z+tz);gravelDummy.rotation.set(record.rx,record.ry+habitatAngle*.22,record.rz);gravelDummy.scale.set(record.size,.45*record.size,record.size);gravelDummy.updateMatrix();gravel.setMatrixAt(i,gravelDummy.matrix)}gravel.instanceMatrix.needsUpdate=true;
+ sampleNodes.forEach(node=>{const tx=node.position.x-surfaceCenter.x,tz=node.position.z-surfaceCenter.z;node.position.y=terrainHeightAt(tx,tz)});
+
  alienPlants.forEach(plant=>{plant.group.position.y=terrainHeightAt(plant.group.position.x-surfaceCenter.x,plant.group.position.z-surfaceCenter.z)});wildlifeActors.forEach(animal=>{const tx=animal.group.position.x-surfaceCenter.x,tz=animal.group.position.z-surfaceCenter.z;animal.group.position.y=terrainHeightAt(tx,tz);animal.homeY=animal.group.position.y});
  waterOasis.position.y=terrainHeightAt(23,-13)+.035;
  const faunaProfile=faunaBiomeProfiles[biome],faunaBaseTone=new THREE.Color(p.crystal),faunaPaleTone=new THREE.Color(p.pale),faunaRockTone=new THREE.Color(p.rock);
