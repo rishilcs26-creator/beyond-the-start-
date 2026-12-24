@@ -913,6 +913,7 @@ for(const animal of wildlifeActors){
  if(enteringFlee&&!animal.rare&&animal.groupId&&elapsed-(animal.lastGroupSignalAt||-99)>3.5){
   animal.lastGroupSignalAt=elapsed;
   const threatX=nearest.actor.position.x,threatZ=nearest.actor.position.z;
+  animal.groupThreatX=threatX;animal.groupThreatZ=threatZ;animal.groupAlarmUntil=Math.max(animal.groupAlarmUntil||0,elapsed+4.2);
   for(const peer of wildlifeActors){
    if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;
    const separation=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
@@ -924,9 +925,6 @@ for(const animal of wildlifeActors){
   }
  }
  if(animal.memoryThreatUntil>elapsed&&dist<9&&elapsed>=animal.fleeUntil){animal.state='alert';animal.stateUntil=elapsed+.9}
- if(animal.groupAlarmUntil>elapsed&&animal.state!=='flee'&&animal.memoryThreatUntil>elapsed){
-  animal.groupThreatX=animal.groupThreatX||0;animal.groupThreatZ=animal.groupThreatZ||0;
- }
  if(elapsed>=animal.stateUntil&&elapsed>=animal.fleeUntil&&elapsed>=(animal.memoryThreatUntil||0)){
   const cycle=Math.floor((elapsed+animal.phase*3)/9)%3;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
