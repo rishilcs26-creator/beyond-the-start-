@@ -757,7 +757,7 @@ if(currentArea==='PLANET SURFACE'){
     if(!planetData.floraScanned&&member.model.position.distanceTo(flora.position)<3.8){
      planetData.floraScanned=true;flora.material.emissiveIntensity=.95;member.fieldTaskDone=true;
      reward('Tavi documented the bioluminescent flora • Xenobiology report added',35,20);setPlanetHUD(true);
-    }else if(!planetData.ecologicalTracesObserved&&member.model.position.distanceTo(traceBeacon.position)<3.8){
+    }else if(!planetData.ecologicalTracesObserved&&Math.hypot(member.model.position.x-ecologyTrace.position.x-traceBeacon.position.x,member.model.position.z-ecologyTrace.position.z-traceBeacon.position.z)<3.8){
      planetData.ecologicalTracesObserved=true;member.fieldTaskDone=true;
      reward('Tavi identified unfamiliar tracks • Ecological clue recorded',18,10);setPlanetHUD(true);
     }
