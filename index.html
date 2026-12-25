@@ -1706,7 +1706,7 @@ for(const animal of wildlifeActors){
  // Wildlife remembers the hunter's passing and flees away from its actual position.
  const hunterDistance=animal.rare||!skyHunter.visible?99:Math.hypot(animal.group.position.x-skyHunter.position.x,animal.group.position.z-skyHunter.position.z);
  if(hunterDistance<8.2+(animal.learnedAlarmResponse||0)*1.7){if(!planetData.predatorObserved){planetData.predatorObserved=true;reward('Wildlife behaviour documented • Native fauna reacted to an aerial hunter',16,10);setPlanetHUD(true);updateUI()}animal.predatorThreatUntil=elapsed+2.8;animal.fleeUntil=Math.max(animal.fleeUntil,elapsed+1.7);animal.memoryThreatUntil=Math.max(animal.memoryThreatUntil,elapsed+7+(1-(animal.boldness||.5))*4);animal.state='flee';animal.stateUntil=animal.fleeUntil;
-  if(!animal.rare&&animal.groupId&&elapsed-(animal.lastPredatorSignalAt||-99)>4){animal.lastPredatorSignalAt=elapsed;animal.groupThreatX=skyHunter.position.x;animal.groupThreatZ=skyHunter.position.z;animal.groupAlarmUntil=elapsed+3.5;for(const peer of wildlifeActors){if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<15){peer.predatorThreatUntil=Math.max(peer.predatorThreatUntil||0,elapsed+2.1);peer.fleeUntil=Math.max(peer.fleeUntil||0,elapsed+1.4);peer.memoryThreatUntil=Math.max(peer.memoryThreatUntil||0,elapsed+6);peer.groupThreatX=skyHunter.position.x;peer.groupThreatZ=skyHunter.position.z;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+3);peer.state='flee'}}}
+  if(!animal.rare&&animal.groupId&&elapsed-(animal.lastPredatorSignalAt||-99)>4){animal.lastPredatorSignalAt=elapsed;animal.groupThreatX=skyHunter.position.x;animal.groupThreatZ=skyHunter.position.z;animal.groupAlarmUntil=elapsed+3.5;for(const peer of wildlifeActors){if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<15){peer.predatorThreatUntil=Math.max(peer.predatorThreatUntil||0,elapsed+2.1);peer.fleeUntil=Math.max(peer.fleeUntil||0,elapsed+1.4);peer.memoryThreatUntil=Math.max(peer.memoryThreatUntil||0,elapsed+6);peer.groupThreatX=skyHunter.position.x;peer.groupThreatZ=skyHunter.position.z;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+3);peer.state='flee'}}}
  }
  // BUILD 63 • A threat is shared once across the small native-fauna group.
  // A short signal cooldown prevents repeated alarm cascades while the captain remains nearby.
@@ -1715,7 +1715,7 @@ for(const animal of wildlifeActors){
   const threatX=nearest.actor.position.x,threatZ=nearest.actor.position.z;
   animal.groupThreatX=threatX;animal.groupThreatZ=threatZ;animal.groupAlarmUntil=Math.max(animal.groupAlarmUntil||0,elapsed+4.2);
   for(const peer of wildlifeActors){
-   if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;
+   if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;
    const separation=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
    if(separation>15)continue;
    peer.groupThreatX=threatX;peer.groupThreatZ=threatZ;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+4.2);
@@ -1729,7 +1729,7 @@ for(const animal of wildlifeActors){
  let socialPeer=null,socialDistance=99,socialCount=0,socialCenterX=0,socialCenterZ=0;
  if(!animal.rare&&animal.groupId){
   for(const peer of wildlifeActors){
-   if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;
+   if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;
    const px=peer.group.position.x-animal.group.position.x,pz=peer.group.position.z-animal.group.position.z,pd=Math.hypot(px,pz);
    socialCenterX+=peer.group.position.x;socialCenterZ+=peer.group.position.z;socialCount++;
    if(pd<socialDistance){socialDistance=pd;socialPeer=peer}
@@ -1795,14 +1795,14 @@ for(const animal of wildlifeActors){
   }
   // BULK 74 • A food call lets nearby companions discover a successful foraging patch.
   if(animal.sharedForageUntil>elapsed&&animal.state==='wander'&&socialPeer&&socialDistance<12&&elapsed>(animal.memoryThreatUntil||0)&&!stormActive){animal.followForageUntil=elapsed+2.8;animal.followForageX=animal.sharedForageX;animal.followForageZ=animal.sharedForageZ}
-  if(animal.callUntil>elapsed){for(const peer of wildlifeActors){if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<13&&peer.state!=='flee'&&elapsed>(peer.memoryThreatUntil||0)){peer.sharedForageX=animal.sharedForageX;peer.sharedForageZ=animal.sharedForageZ;peer.sharedForageUntil=Math.max(peer.sharedForageUntil||0,elapsed+8+peer.socialTrust*5)}}}
+  if(animal.callUntil>elapsed){for(const peer of wildlifeActors){if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;const pd=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);if(pd<13&&peer.state!=='flee'&&elapsed>(peer.memoryThreatUntil||0)){peer.sharedForageX=animal.sharedForageX;peer.sharedForageZ=animal.sharedForageZ;peer.sharedForageUntil=Math.max(peer.sharedForageUntil||0,elapsed+8+peer.socialTrust*5)}}}
 
   // BULK 87 • Social learning passes useful ecosystem knowledge between generations.
   if(!animal.rare&&elapsed>=(animal.cultureCheckAt||0)){
    animal.cultureCheckAt=elapsed+9.5+(animal.phase%1)*3;
    let mentor=null,mentorDistance=8.5;
    for(const peer of wildlifeActors){
-    if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;
+    if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;
     const gap=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
     if(gap<mentorDistance&&((peer.familyId===animal.familyId&&peer.familyRole!=='juvenile')||(peer.culturalKnowledge||0)>.42)){mentor=peer;mentorDistance=gap}
    }
@@ -1835,7 +1835,7 @@ for(const animal of wildlifeActors){
    }
    const radius=communicationType==='alarm'?18:communicationType==='family'?11:13;
    for(const peer of wildlifeActors){
-    if(peer===animal||peer.rare)continue;
+    if(peer===animal||peer.rare||!peer.group.visible)continue;
     const separation=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
     if(separation>radius)continue;
     peer.communicationResponse=communicationType;peer.communicationResponseUntil=Math.max(peer.communicationResponseUntil||0,elapsed+(communicationType==='alarm'?2.1:1.3));
