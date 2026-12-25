@@ -505,6 +505,45 @@ function sanitizeCrewFaunaRecognition(savedRecords){
  }
  return clean;
 }
+// BUILD 183 • Defensive, bounded wildlife-memory migration for every saved planet profile.
+function sanitizeWildlifeMemories(savedRecords){
+ if(!Array.isArray(savedRecords))return [];
+ const clean=[],seen=new Set();
+ const bounded=(value,fallback,min,max)=>{const number=Number(value);return Number.isFinite(number)?Math.max(min,Math.min(max,number)):fallback};
+ for(const record of savedRecords.slice(0,24)){
+  if(!record||typeof record!=='object'||Array.isArray(record))continue;
+  const speciesIndex=Number(record.speciesIndex);
+  if(!Number.isInteger(speciesIndex)||speciesIndex<0||speciesIndex>5||seen.has(speciesIndex))continue;
+  seen.add(speciesIndex);
+  const integer=(value,fallback,min,max)=>Math.floor(bounded(value,fallback,min,max));
+  const text=(value,fallback,maxLength)=>typeof value==='string'?value.slice(0,maxLength):fallback;
+  clean.push({
+   speciesIndex,trust:bounded(record.trust,0,0,1),fear:bounded(record.fear,0,0,1),
+   encounters:integer(record.encounters,0,0,99999),affinity:bounded(record.affinity,.5,0,1),
+   mood:text(record.mood,'content',32),stress:bounded(record.stress,0,0,1),comfort:bounded(record.comfort,.5,0,1),
+   thirst:bounded(record.thirst,.22,0,1),waterCare:bounded(record.waterCare,0,0,1),
+   learnedWaterCare:bounded(record.learnedWaterCare,0,0,1),familyWaterGuides:integer(record.familyWaterGuides,0,0,999),
+   curiosity:bounded(record.curiosity,.5,0,1),attachment:bounded(record.attachment,.5,0,1),
+   favoriteForageX:bounded(record.favoriteForageX,0,-1000,1000),favoriteForageZ:bounded(record.favoriteForageZ,0,-1000,1000),
+   forageMemoryStrength:bounded(record.forageMemoryStrength,0,0,1),
+   dangerMemoryX:record.dangerMemoryX==null?null:bounded(record.dangerMemoryX,0,-1000,1000),
+   dangerMemoryZ:record.dangerMemoryZ==null?null:bounded(record.dangerMemoryZ,0,-1000,1000),
+   culture:bounded(record.culture,0,0,1),learnedSignals:integer(record.learnedSignals,0,0,5),
+   learnedForageIndex:integer(record.learnedForageIndex,-1,-1,3),
+   learnedShelterAffinity:bounded(record.learnedShelterAffinity,0,0,1),learnedAlarmResponse:bounded(record.learnedAlarmResponse,0,0,1),
+   mentorIndex:integer(record.mentorIndex,-1,-1,5),sharedTradition:integer(record.sharedTradition,0,0,999),
+   lifeName:text(record.lifeName,'',48),lifeRole:text(record.lifeRole,'',64),
+   lifeBond:bounded(record.lifeBond,0,0,1),lifeRivalry:bounded(record.lifeRivalry,0,0,1),
+   lifeCompanionIndex:integer(record.lifeCompanionIndex,-1,-1,5),lifeSharedMoments:integer(record.lifeSharedMoments,0,0,99999),
+   lifeStoryStage:text(record.lifeStoryStage,'adult',24)
+  });
+ }
+ return clean;
+}
+function sanitizePlanetWildlifeProfile(profile){
+ if(!profile||typeof profile!=='object'||Array.isArray(profile))return {};
+ return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity)};
+}
 function recordCrewFaunaRecognition(worldState,animal,role,elapsed){
  if(!worldState||!animal||!['ENGINEER','XENOECOLOGIST'].includes(role))return {familiarity:0,greeting:false};
  const species=Number.isInteger(animal.speciesIndex)&&animal.speciesIndex>=0?animal.speciesIndex:0;
@@ -791,7 +830,7 @@ function restoreWorldProfile(index){
   delete legacy.worldProfiles;delete legacy.playerPet;delete legacy.currentWorldName;delete legacy.currentWorldIndex;
   profiles[legacyIndex]=legacy;
  }
- const profile=profiles[index];
+ const profile=profiles[index]?sanitizePlanetWildlifeProfile(profiles[index]):null;
  if(!profile&&legacyIndex===index){planetData.worldProfiles=profiles;return}
  const sharedPet=planetData.playerPet;
  planetData={...JSON.parse(JSON.stringify(planetWorldDefaults)),...(profile?JSON.parse(JSON.stringify(profile)):{}),worldProfiles:profiles,playerPet:sharedPet,currentWorldIndex:index,currentWorldName:planetNames[index]};
@@ -1280,9 +1319,9 @@ let worldAudio=null,worldAudioOn=false,ambientGain=null,windGain=null,shipGain=n
 const interactables=[{obj:supervisor,name:'Maintenance Supervisor',kind:'npc'}];let collected=0,credits=25,xp=0,questStage=0;try{const save=readStartupCampaign();if(save){const saveVersion=Math.max(0,Number(save.saveVersion)||0);if(save.playerAppearance){Object.assign(playerAppearance,save.playerAppearance);applyPlayerAppearance()}playerName=save.playerName||playerName;document.getElementById('profileName').value=playerName;xp=save.xp||0;credits=save.credits??25;collected=0;questStage=save.questStage||0;sideQuest=save.sideQuest||sideQuest;rankIndex=save.rankIndex||0;repaired=save.repaired||repaired;planetScanned=save.planetScanned||false;skillPoints=save.skillPoints??skillPoints;skills=save.skills||skills;commandAssignments=save.commandAssignments||commandAssignments;commandOps=save.commandOps||commandOps;planetData={...planetData,...(save.planetData||{})};
  // BULK 128 • Validate and migrate local campaign data before any saved world is restored.
  const validProfiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'&&!Array.isArray(planetData.worldProfiles)?planetData.worldProfiles:{};
- planetData.worldProfiles=Object.fromEntries(Object.entries(validProfiles).filter(([key,value])=>Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<50&&value&&typeof value==='object'&&!Array.isArray(value)));
+ planetData.worldProfiles=Object.fromEntries(Object.entries(validProfiles).filter(([key,value])=>Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<50&&value&&typeof value==='object'&&!Array.isArray(value)).map(([key,value])=>[key,sanitizePlanetWildlifeProfile(value)]));
  const savedWorldIndex=Number(planetData.currentWorldIndex);if(Number.isInteger(savedWorldIndex)&&savedWorldIndex>=0&&savedWorldIndex<50)planetData.currentWorldIndex=savedWorldIndex;else delete planetData.currentWorldIndex;
- planetData.wildlifeMemories=Array.isArray(planetData.wildlifeMemories)?planetData.wildlifeMemories.slice(0,24):[];
+ planetData.wildlifeMemories=sanitizeWildlifeMemories(planetData.wildlifeMemories);
  planetData.faunaCrewFamiliarity=sanitizeCrewFaunaRecognition(planetData.faunaCrewFamiliarity);
  planetData.floraRecords=Array.isArray(planetData.floraRecords)?planetData.floraRecords.slice(0,32):[];
  planetData.seedlingRecords=Array.isArray(planetData.seedlingRecords)?planetData.seedlingRecords.slice(0,8):[];
