@@ -40,6 +40,7 @@ else {
     assert.equal(mode(844, 390, false, 'portrait-primary', 0), 'landscape', 'A genuinely wide viewport must remain landscape.');
     assert.equal(mode(NaN, Infinity, false, '', undefined), 'portrait', 'Invalid viewport dimensions must safely fall back to portrait.');
     assert.ok(html.includes('html.aurora-landscape #rotateNotice{display:none!important}'), 'Landscape CSS must forcibly hide the rotate notice.');
+    assert.ok(html.includes('html.aurora-landscape #intro{display:grid!important}'), 'A stale portrait media query must not hide the landscape start screen.');
     assert.ok(html.includes('window.visualViewport?.addEventListener'), 'Visual viewport changes must trigger orientation re-evaluation.');
     checked++;
     console.log('Mobile orientation tests passed: viewport, media-query, Screen Orientation, legacy iOS and visual viewport cases.');
