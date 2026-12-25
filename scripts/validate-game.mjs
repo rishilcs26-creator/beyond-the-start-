@@ -29,6 +29,11 @@ if (!html.includes("status.textContent='STARTUP ERROR'") || !html.includes("docu
 if (!html.includes('viewport-fit=cover') || !html.includes('#bootError{inset:auto 50%')) fail('Compact landscape safe-area and startup-error layout rules are missing.');
 if (!html.includes('#areaLabel{top:42px') || !html.includes('#settingsButton{position:fixed;top:auto')) fail('Compact landscape header/settings layout safeguards are missing.');
 if (!html.includes('transform:translate(-50%,50%);width:min(520px')) fail('Compact landscape error banner must remain horizontally centered away from touch controls.');
+if (!html.includes("intro.classList.add('is-dismissed')") || !html.includes("html.aurora-landscape #intro.is-dismissed{display:none!important}")) fail('The companion intro modal must remain dismissible in landscape orientation.');
+if (!html.includes("z-index:13;display:none;") || !html.includes("petHud.style.display='flex'")) fail('The companion HUD must stay hidden behind first-companion selection and appear after launch.');
+if (!html.includes('max-height:calc(100dvh - env(safe-area-inset-top)') || !html.includes('overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y')) fail('The companion selection modal must fit and scroll within mobile safe areas.');
+if (!html.includes('.introbox #start{position:sticky;bottom:0;z-index:1')) fail('The companion launch action must remain reachable at the bottom of a scrolling modal.');
+
 
 let checked = 0, modules = 0;
 
