@@ -334,4 +334,13 @@ else {
   }
 }
 
+
+const unguardedFaunaPeers = [
+  'if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;',
+  'if(peer===animal||peer.rare)continue;'
+];
+for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A hidden-fauna social loop is missing its visibility guard.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
