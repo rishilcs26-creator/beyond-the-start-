@@ -15,11 +15,36 @@ const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOver
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
   'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function getFloraRecoveryDelta','function getForageSignalFollowDuration','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
-  'function landOnSelectedWorld','function updateUI','function animate',
+  'function landOnSelectedWorld','function updateUI','function animate','function getAuroraOrientationMode','function syncAuroraOrientation','visualViewport?.addEventListener',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
 ];
 for (const feature of requiredFeatures) if (!html.includes(feature)) fail('Required game system marker is missing: ' + feature);
+
+const orientationStart = html.indexOf('function getAuroraOrientationMode(');
+const orientationEnd = html.indexOf('function syncAuroraOrientation(', orientationStart);
+if (orientationStart < 0 || orientationEnd < 0) fail('Mobile orientation helper could not be isolated for tests.');
+else {
+  const orientationSource = html.slice(orientationStart, orientationEnd) + ';globalThis.getAuroraOrientationMode=getAuroraOrientationMode;';
+  const orientationSandbox = {};
+  try {
+    runInNewContext(orientationSource, orientationSandbox, { timeout: 1000 });
+    const mode = orientationSandbox.getAuroraOrientationMode;
+    assert.equal(mode(844, 390, false, '', undefined), 'landscape', 'A landscape viewport must clear the rotate notice.');
+    assert.equal(mode(390, 844, false, '', undefined), 'portrait', 'A portrait viewport must retain the rotate notice.');
+    assert.equal(mode(390, 844, true, '', undefined), 'landscape', 'A positive landscape media-query signal must override stale viewport dimensions.');
+    assert.equal(mode(390, 844, false, 'landscape-primary', undefined), 'landscape', 'The Screen Orientation API must be honoured.');
+    assert.equal(mode(390, 844, false, '', 90), 'landscape', 'The legacy iOS orientation signal must be honoured.');
+    assert.equal(mode(844, 390, false, 'portrait-primary', 0), 'landscape', 'A genuinely wide viewport must remain landscape.');
+    assert.equal(mode(NaN, Infinity, false, '', undefined), 'portrait', 'Invalid viewport dimensions must safely fall back to portrait.');
+    assert.ok(html.includes('html.aurora-landscape #rotateNotice{display:none!important}'), 'Landscape CSS must forcibly hide the rotate notice.');
+    assert.ok(html.includes('window.visualViewport?.addEventListener'), 'Visual viewport changes must trigger orientation re-evaluation.');
+    checked++;
+    console.log('Mobile orientation tests passed: viewport, media-query, Screen Orientation, legacy iOS and visual viewport cases.');
+  } catch (error) {
+    fail('Mobile orientation tests failed: ' + (error.stack || error.message));
+  }
+}
 
 const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 if (!tags.length) fail('No inline script blocks were found.');
