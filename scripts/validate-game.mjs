@@ -665,6 +665,26 @@ else{
 }
 if(!html.includes('animal.crewGreetingUntil>elapsed')||!html.includes('greetingCrew.model.position'))fail('Recognised fauna must visibly orient toward the familiar specialist.');
 
+const approachStart=html.indexOf('function getFaunaApproachResponse(');
+const approachEnd=html.indexOf('for(const animal of wildlifeActors){',approachStart);
+if(approachStart<0||approachEnd<0)fail('Temperament-aware approach response helper could not be isolated.');
+else{
+ const source=html.slice(approachStart,approachEnd)+';globalThis.getFaunaApproachResponse=getFaunaApproachResponse;';
+ const sandbox={THREE:{MathUtils:{clamp:(v,min,max)=>Math.max(min,Math.min(max,v))}}};
+ try{
+  runInNewContext(source,sandbox,{timeout:1000});
+  const response=sandbox.getFaunaApproachResponse;
+  const cautious=response('cautious',0,.5),gentle=response('gentle',0,.5),curious=response('curious',0,.5),trusted=response('cautious',1,.5);
+  assert.ok(cautious.radius>gentle.radius&&gentle.radius>curious.radius,'Cautious fauna should notice approaches earlier than curious fauna.');
+  assert.ok(cautious.linger>curious.linger,'Cautious fauna should retain a longer watchful pause.');
+  assert.ok(trusted.radius<cautious.radius&&trusted.linger<cautious.linger,'Familiarity should soften the approach response.');
+  assert.equal(curious.kind,'curious');
+  checked++;
+  console.log('Temperament-aware approach tests passed: cautious, gentle and curious profiles plus familiarity softening.');
+ }catch(error){fail('Temperament-aware approach tests failed: '+(error.stack||error.message));}
+}
+if(!html.includes('animal.approachResponseUntil=elapsed+approachResponse.linger')||!html.includes("animal.socialSignal='curious-observation'"))fail('Approach responses must create a bounded, non-hostile wildlife cue.');
+
 const frameDiagnosticsStart = html.indexOf('function showAuroraRuntimeError(');
 const animateStart = html.indexOf('function animate(frameNow=');
 const animateEnd = html.indexOf('function getAuroraOrientationMode', animateStart);
