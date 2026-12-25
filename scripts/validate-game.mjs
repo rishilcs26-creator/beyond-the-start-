@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -173,6 +173,12 @@ else {
     assert.equal(native(4, 6), false);
     assert.equal(native(5, 6), true);
     assert.equal(native(5, 2), false);
+    assert.equal(native(6, 3), true);
+    assert.equal(native(6, 2), false);
+    assert.equal(native(7, 5), true);
+    assert.equal(native(7, 0), false);
+    assert.equal(native(8, 6), true);
+    assert.equal(native(8, 2), false);
     assert.equal(native(0, 8), true);
     checked++;
     console.log('Biome-native species distribution tests passed: 7 habitat cases.');
@@ -356,8 +362,8 @@ else {
   try {
     runInNewContext(callSource, callSandbox, { timeout: 1000 });
     const getProfile = callSandbox.getNativeFaunaCallProfile;
-    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5);
-    for (const profile of [crystalback, prismwing, mirebell]) {
+    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5), aetherStag = getProfile(6), cinderling = getProfile(7), vesperMoth = getProfile(8);
+    for (const profile of [crystalback, prismwing, mirebell, aetherStag, cinderling, vesperMoth]) {
       for (const type of ['alarm','family','forage','recognition','social']) assert.equal(profile[type].length, 2);
       assert.ok(profile.spacing > 0 && profile.duration > 0);
     }
@@ -365,9 +371,13 @@ else {
     assert.ok(prismwing.recognition[0] > crystalback.recognition[0]);
     assert.ok(prismwing.spacing < crystalback.spacing);
     assert.ok(mirebell.duration > prismwing.duration);
+    assert.equal(aetherStag.wave, 'sine');
+    assert.equal(cinderling.wave, 'triangle');
+    assert.ok(vesperMoth.spacing < prismwing.spacing);
+    assert.ok(aetherStag.duration > vesperMoth.duration);
     assert.equal(getProfile(0), null);
     checked++;
-    console.log('Native fauna call-profile tests passed: three species, five call contexts and distinct acoustic envelopes.');
+    console.log('Native fauna call-profile tests passed: six species, five call contexts and distinct acoustic envelopes.');
   } catch (error) {
     fail('Native fauna call-profile tests failed: ' + error.message);
   }
@@ -403,6 +413,45 @@ else {
     checked++;
     console.log('Live performance diagnostics formatting tests passed: FPS/frame time, render scale, GPU counters and invalid-value bounds.');
   } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
+}
+
+const faunaFactoryStart = html.indexOf('function addPlanetaryFauna(spec){');
+const faunaFactoryEnd = html.indexOf("addPlanetaryFauna({index:3", faunaFactoryStart);
+if (faunaFactoryStart < 0 || faunaFactoryEnd < 0) fail('Native fauna model factory could not be isolated for tests.');
+else {
+  const faunaSource = html.slice(faunaFactoryStart, faunaFactoryEnd) + ';globalThis.addPlanetaryFauna=addPlanetaryFauna;';
+  class MockGroup {
+    constructor() { this.children=[]; this.position={x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}}; this.scale={setScalar(value){this.value=value;}}; }
+    add(child) { this.children.push(child); }
+  }
+  const Geometry = class { constructor(...args) { this.args=args; } };
+  const Material = class { constructor(options={}) { Object.assign(this,options); } };
+  const faunaSandbox = {
+    THREE: { Group: MockGroup, SphereGeometry:Geometry, ConeGeometry:Geometry, CylinderGeometry:Geometry, PlaneGeometry:Geometry, CapsuleGeometry:Geometry, IcosahedronGeometry:Geometry, MeshStandardMaterial:Material, MeshBasicMaterial:Material, DoubleSide:2 },
+    mat: (color,roughness,metalness)=>({color,roughness,metalness}),
+    prop: (group,geometry,material,x,y,z,scale=[1,1,1])=>{const mesh={geometry,material,position:{x,y,z},rotation:{x:0,y:0,z:0},scale:{x:scale[0],y:scale[1],z:scale[2]}};group.children.push(mesh);return mesh;},
+    surfaceCenter:{x:0,z:0}, planetSurface:{add(){}}, wildlifeActors:[]
+  };
+  try {
+    runInNewContext(faunaSource, faunaSandbox, { timeout: 1000 });
+    const common={shell:0x667788,glow:0xaabbcc,bodyGeometry:{},bodyScale:[1,1,1],headRadius:.15,tailGeometry:{},offsetX:1,offsetZ:2,phase:1,boldness:.5,curiosity:.7,temperament:'gentle',peerAffinity:.6,routine:.5,graze:.5,rest:.5,pollination:.5,forage:[.5,.5,.5,.5],hunger:.4,thirst:.4,shelter:.5,scan:.1,social:'test'};
+    const cases=[
+      {index:6,kind:'aetherstag',name:'Aether Stag',legs:4,crystals:4,wings:0},
+      {index:7,kind:'cinderling',name:'Cinderling',legs:4,crystals:5,wings:0},
+      {index:8,kind:'vespermoth',name:'Vesper Moth',legs:2,crystals:2,wings:2}
+    ];
+    for (const spec of cases) {
+      const actor=faunaSandbox.addPlanetaryFauna({...common,...spec});
+      assert.equal(actor.speciesIndex,spec.index);
+      assert.equal(actor.lifeName,spec.name);
+      assert.equal(actor.legs.length,spec.legs);
+      assert.equal(actor.crystals.length,spec.crystals);
+      assert.equal(actor.wings.length,spec.wings);
+      assert.ok(Number.isFinite(actor.spawnX)&&Number.isFinite(actor.spawnZ));
+    }
+    checked++;
+    console.log('Native fauna model-construction tests passed: Aether Stag, Cinderling and Vesper Moth anatomy and actor registration.');
+  } catch (error) { fail('Native fauna model-construction tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
