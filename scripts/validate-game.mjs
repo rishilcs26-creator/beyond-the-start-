@@ -686,6 +686,26 @@ if(!html.includes('animal.approachResponseUntil=elapsed+linger')||!html.includes
 if(!html.includes("animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7"))fail('Wildlife alert state must honour the temperament-specific pause.');
 if(html.indexOf('function getFaunaApproachRadius(')>html.indexOf('function animate(frameNow='))fail('Temperament helper must stay outside the per-frame animation function.');
 
+const forageLearningStart=html.indexOf('function getFaunaForageLearningBonus(');
+const forageLearningEnd=html.indexOf('function findFaunaForageTarget(',forageLearningStart);
+if(forageLearningStart<0||forageLearningEnd<0)fail('Culturally learned forage helper could not be isolated.');
+else{
+ const source=html.slice(forageLearningStart,forageLearningEnd)+';globalThis.getFaunaForageLearningBonus=getFaunaForageLearningBonus;';
+ try{
+  const sandbox={THREE:{MathUtils:{clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}}};runInNewContext(source,sandbox,{timeout:1000});
+  const bonus=sandbox.getFaunaForageLearningBonus;
+  assert.equal(bonus(2,-1,.9),0,'Unlearned fauna must retain baseline forage scoring.');
+  assert.ok(bonus(2,2,.7)>0,'Cultural knowledge should favour a learned forage species.');
+  assert.equal(bonus(1,2,.7),0,'Learned forage preference must not favour a different species.');
+  assert.equal(bonus(2,2,9),1.1,'Cultural forage preference must remain capped.');
+  assert.equal(bonus(2,2,NaN),0,'Malformed cultural knowledge must safely fall back to baseline.');
+  assert.equal(bonus(2,-4,-1),0,'Invalid learned species and negative knowledge must not create a preference.');
+  checked++;
+  console.log('Culturally learned forage tests passed: novice baseline, matching species preference, mismatch, bounds and malformed values.');
+ }catch(error){fail('Culturally learned forage tests failed: '+(error.stack||error.message));}
+}
+if(!html.includes('animal.learnedForageIndex??-1,animal.culturalKnowledge||0')||!html.includes('if(Number.isInteger(forage.species))animal.learnedForageIndex=forage.species'))fail('Live grazing must record the food species and apply cultural forage knowledge.');
+
 const learnedSignalStart=html.indexOf('function getFaunaLearnedSignalProfile(');
 const learnedSignalEnd=html.indexOf('function animate(frameNow=',learnedSignalStart);
 if(learnedSignalStart<0||learnedSignalEnd<0)fail('Learned fauna signal helper could not be isolated.');
