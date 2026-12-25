@@ -392,14 +392,14 @@ else {
     const helper = html.slice(performanceHelperStart, performanceHelperEnd) + ';globalThis.formatPerformanceReadout=formatPerformanceReadout;';
     runInNewContext(helper, performanceSandbox, { timeout: 1000 });
     const output = performanceSandbox.formatPerformanceReadout({ fps: 59.6, frameMs: 16.72, scale: 1.1, calls: 42, triangles: 12000, geometries: 24, textures: 12 });
-    assert.match(output, /60 FPS · 16\\.7 ms/);
-    assert.match(output, /RENDER SCALE 1\\.10x/);
-    assert.match(output, /42 DRAW CALLS/);
-    assert.match(output, /12,000 TRIANGLES/);
-    assert.match(output, /24 GEOMETRIES · 12 TEXTURES/);
+    assert.ok(output.includes('60 FPS · 16.7 ms'));
+    assert.ok(output.includes('RENDER SCALE 1.10x'));
+    assert.ok(output.includes('42 DRAW CALLS'));
+    assert.ok(output.includes('12,000 TRIANGLES'));
+    assert.ok(output.includes('24 GEOMETRIES · 12 TEXTURES'));
     const bounded = performanceSandbox.formatPerformanceReadout({ fps: -4, frameMs: -1, scale: 0, calls: -3, triangles: -9, geometries: -2, textures: -1 });
-    assert.match(bounded, /0 FPS · 0\\.0 ms/);
-    assert.match(bounded, /0 DRAW CALLS · 0 TRIANGLES/);
+    assert.ok(bounded.includes('0 FPS · 0.0 ms'));
+    assert.ok(bounded.includes('0 DRAW CALLS · 0 TRIANGLES'));
     checked++;
     console.log('Live performance diagnostics formatting tests passed: FPS/frame time, render scale, GPU counters and invalid-value bounds.');
   } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
