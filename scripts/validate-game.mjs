@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
+// BUILD 159–161 • Validate flora discovery, optional crew reflections and opt-in render diagnostics.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
 const fail = message => { console.error('AURORA VALIDATION FAILED:', message); process.exitCode = 1; };
