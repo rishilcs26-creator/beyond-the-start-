@@ -605,4 +605,30 @@ else {
   }
 }
 
+
+// BUILD 174 • Static wiring smoke test: script lookups must resolve to markup or generated UI,
+// and inline HTML handlers must call functions exposed by the application.
+{
+  const wiringFailures = [];
+  const moduleSource = tags.filter(t => /type=["']module["']/i.test(t[1])).map(t => t[2]).join('\n');
+  const classicSource = tags.filter(t => !/type=["'](module|importmap)["']/i.test(t[1]) && !/\bsrc=/i.test(t[1])).map(t => t[2]).join('\n');
+  const scripts = moduleSource + '\n' + classicSource;
+  const markupOnly = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+  const definedIds = new Set([...markupOnly.matchAll(/\bid=["']([^"']+)["']/g)].map(m => m[1]));
+  for (const m of scripts.matchAll(/\bid=\\?["']([A-Za-z][\w-]*)\\?["']/g)) definedIds.add(m[1]);
+  for (const m of scripts.matchAll(/\.id\s*=\s*['"]([^'"]+)['"]/g)) definedIds.add(m[1]);
+  const lookedUp = [...new Set([...scripts.matchAll(/getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)].map(m => m[1]))];
+  const missingIds = lookedUp.filter(id => !definedIds.has(id));
+  if (missingIds.length) wiringFailures.push('Script looks up element ids that are not in the markup or generated UI: ' + missingIds.join(', '));
+
+  const definedFunctions = new Set([...scripts.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
+  for (const m of scripts.matchAll(/window\.([A-Za-z_$][\w$]*)\s*=/g)) definedFunctions.add(m[1]);
+  const inlineCalls = [...new Set([...markupOnly.matchAll(/\bon[a-z]+=["']([^"']*)["']/gi)].flatMap(m => [...m[1].matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map(c => c[1])))];
+  const builtins = new Set(['if','return','alert','confirm','prompt','this','event','parseInt','parseFloat','Number','String','Math','JSON','console','setTimeout','clearTimeout']);
+  const unreachable = inlineCalls.filter(name => !definedFunctions.has(name) && !builtins.has(name));
+  if (unreachable.length) wiringFailures.push('Inline handlers call functions that are never defined: ' + unreachable.join(', '));
+  if (wiringFailures.length) fail(wiringFailures.join(' | '));
+  else console.log('Static wiring smoke test passed: ' + lookedUp.length + ' element lookups and ' + inlineCalls.length + ' inline handler targets checked.');
+}
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
