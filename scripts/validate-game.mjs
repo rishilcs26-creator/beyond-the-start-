@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -145,6 +145,30 @@ else {
     console.log('Species discovery visibility tests passed: 6 spoiler-gating cases.');
   } catch (error) {
     fail('Species discovery visibility tests failed: ' + error.message);
+  }
+}
+
+
+const biomeMapStart = html.indexOf('const nativeSpeciesBiomes=');
+const biomeMapEnd = html.indexOf('function applyWorldBiome', biomeMapStart);
+if (biomeMapStart < 0 || biomeMapEnd < 0) fail('Native species biome distribution could not be isolated for tests.');
+else {
+  const biomeSource = html.slice(biomeMapStart, biomeMapEnd) + ';globalThis.isSpeciesNativeToBiome = isSpeciesNativeToBiome;';
+  const biomeSandbox = {};
+  try {
+    runInNewContext(biomeSource, biomeSandbox, { timeout: 1000 });
+    const native = biomeSandbox.isSpeciesNativeToBiome;
+    assert.equal(native(3, 2), true);
+    assert.equal(native(3, 1), false);
+    assert.equal(native(4, 3), true);
+    assert.equal(native(4, 6), false);
+    assert.equal(native(5, 6), true);
+    assert.equal(native(5, 2), false);
+    assert.equal(native(0, 8), true);
+    checked++;
+    console.log('Biome-native species distribution tests passed: 7 habitat cases.');
+  } catch (error) {
+    fail('Biome-native species distribution tests failed: ' + error.message);
   }
 }
 
