@@ -207,14 +207,14 @@ const floraDiscoveryEnd = html.indexOf('const planetWorldDefaults', floraDiscove
 if (floraDiscoveryStart < 0 || floraDiscoveryEnd < 0) fail('Flora encounter discovery routine could not be isolated for tests.');
 else {
   const floraDiscoverySource = html.slice(floraDiscoveryStart, floraDiscoveryEnd) + ';globalThis.updateFloraEncounterDiscovery = updateFloraEncounterDiscovery;';
-  const makeFloraSandbox = ({ visible = true, plantX = 2, plantZ = 1, playerX = 0, playerZ = 0, crew = [], area = 'PLANET SURFACE' } = {}) => {
+  const makeFloraSandbox = ({ visible = true, plantX = 2, plantZ = 1, playerX = 0, playerZ = 0, crew = null, area = 'PLANET SURFACE' } = {}) => {
     const memories = [];
     const sandbox = {
       currentArea: area,
       planetData: { floraEncountered: [], floraEncounterRecords: [] },
       alienPlants: [{ species: 1, group: { visible, position: { x: plantX, z: plantZ } } }],
       playerAvatar: { position: { x: playerX, z: playerZ } },
-      awayTeam: crew.length ? crew : [{ role: 'XENOECOLOGIST', model: { visible: false, position: { x: 100, z: 100 } } }],
+      awayTeam: crew === null ? [{ role: 'XENOECOLOGIST', model: { visible: false, position: { x: 100, z: 100 } } }] : crew,
       planetDayCycle: { phase: .5, cycles: 2 },
       surfaceCenter: { x: 0, z: 0 },
       floraSpeciesNames: ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom'],
@@ -234,7 +234,7 @@ else {
     assert.equal(nearby.planetData.floraEncounterRecords.length, 1);
     assert.equal(nearby.saveCalls, 1);
 
-    const noCrew = makeFloraSandbox();
+    const noCrew = makeFloraSandbox({ crew: [] });
     noCrew.updateFloraEncounterDiscovery(1);
     assert.deepEqual(Array.from(noCrew.planetData.floraEncountered), [1]);
     assert.equal(noCrew.memories.length, 0);
