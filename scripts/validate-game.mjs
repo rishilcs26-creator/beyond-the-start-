@@ -214,7 +214,7 @@ else {
       planetData: { floraEncountered: [], floraEncounterRecords: [] },
       alienPlants: [{ species: 1, group: { visible, position: { x: plantX, z: plantZ } } }],
       playerAvatar: { position: { x: playerX, z: playerZ } },
-      awayTeam: crew,
+      awayTeam: crew.length ? crew : [{ role: 'XENOECOLOGIST', model: { visible: false, position: { x: 100, z: 100 } } }],
       planetDayCycle: { phase: .5, cycles: 2 },
       surfaceCenter: { x: 0, z: 0 },
       floraSpeciesNames: ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom'],
