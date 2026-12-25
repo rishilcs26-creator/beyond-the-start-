@@ -41,7 +41,7 @@ body.leftHanded #lookZone{left:0;right:auto;width:58%}
 /* Orientation state is also synchronised by JS for iOS Safari and embedded previews. */
 html.aurora-landscape #rotateNotice{display:none!important}
 html.aurora-portrait #rotateNotice{display:flex!important}
-html.aurora-landscape #intro{display:grid}
+html.aurora-landscape #intro{display:grid!important}
 @media (orientation:landscape) and (max-height:560px){
   /* Keep the settings control clear of the discovery panel and top-bar title. */
   #settingsButton{top:auto;right:max(12px,env(safe-area-inset-right));bottom:92px;padding:6px 9px;font-size:8px}
