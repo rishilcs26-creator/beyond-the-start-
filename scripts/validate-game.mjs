@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -119,6 +119,29 @@ else {
     console.log('Campaign startup recovery tests passed: 5 primary/backup/future-version cases.');
   } catch (error) {
     fail('Campaign startup recovery tests failed: ' + error.message);
+  }
+}
+
+
+const discoveryStart = html.indexOf('function isSpeciesEncountered(');
+const discoveryEnd = html.indexOf('\\nfunction applyWorldProfileRuntimeState', discoveryStart);
+if (discoveryStart < 0 || discoveryEnd < 0) fail('Per-species discovery predicate could not be isolated for tests.');
+else {
+  const discoverySource = html.slice(discoveryStart, discoveryEnd) + ';globalThis.isSpeciesEncountered = isSpeciesEncountered;';
+  const discoverySandbox = {};
+  try {
+    runInNewContext(discoverySource, discoverySandbox, { timeout: 1000 });
+    const knows = discoverySandbox.isSpeciesEncountered;
+    assert.equal(knows(0, false, { wildlifeSeen: true }), false);
+    assert.equal(knows(1, false, { speciesEncountered: [1] }), true);
+    assert.equal(knows(2, false, { speciesEncountered: [1] }), false);
+    assert.equal(knows(3, false, { speciesSightings: [3] }), true);
+    assert.equal(knows(4, true, { wildlifeSeen: true }), false);
+    assert.equal(knows(4, true, { rareWildlifeSeen: true }), true);
+    checked++;
+    console.log('Species discovery visibility tests passed: 6 spoiler-gating cases.');
+  } catch (error) {
+    fail('Species discovery visibility tests failed: ' + error.message);
   }
 }
 
