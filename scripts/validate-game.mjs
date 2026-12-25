@@ -15,7 +15,7 @@ const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOver
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
   'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
-  'function landOnSelectedWorld','function updateUI','function animate','function getNativeFaunaCallProfile','function availableFieldWaypoints',
+  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
 ];
@@ -382,5 +382,27 @@ for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A h
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
 
+
+const performanceHelperStart = html.indexOf('function formatPerformanceReadout(');
+const performanceHelperEnd = html.indexOf('function updatePerformanceDiagnostics', performanceHelperStart);
+if (performanceHelperStart < 0 || performanceHelperEnd < 0) fail('Performance readout helper could not be isolated for tests.');
+else {
+  const performanceSandbox = {};
+  try {
+    const helper = html.slice(performanceHelperStart, performanceHelperEnd) + ';globalThis.formatPerformanceReadout=formatPerformanceReadout;';
+    runInNewContext(helper, performanceSandbox, { timeout: 1000 });
+    const output = performanceSandbox.formatPerformanceReadout({ fps: 59.6, frameMs: 16.72, scale: 1.1, calls: 42, triangles: 12000, geometries: 24, textures: 12 });
+    assert.match(output, /60 FPS · 16\\.7 ms/);
+    assert.match(output, /RENDER SCALE 1\\.10x/);
+    assert.match(output, /42 DRAW CALLS/);
+    assert.match(output, /12,000 TRIANGLES/);
+    assert.match(output, /24 GEOMETRIES · 12 TEXTURES/);
+    const bounded = performanceSandbox.formatPerformanceReadout({ fps: -4, frameMs: -1, scale: 0, calls: -3, triangles: -9, geometries: -2, textures: -1 });
+    assert.match(bounded, /0 FPS · 0\\.0 ms/);
+    assert.match(bounded, /0 DRAW CALLS · 0 TRIANGLES/);
+    checked++;
+    console.log('Live performance diagnostics formatting tests passed: FPS/frame time, render scale, GPU counters and invalid-value bounds.');
+  } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
+}
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
