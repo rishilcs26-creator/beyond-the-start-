@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -424,6 +424,41 @@ else {
     console.log('Fauna gait-state tests passed: routine rhythms, care/social states and urgent fleeing.');
   } catch (error) {
     fail('Fauna gait-state tests failed: ' + (error.stack || error.message));
+  }
+}
+
+
+
+const routineStart = html.indexOf('function getFaunaDailyActivityMultiplier(');
+const routineEnd = html.indexOf('const planetNightFactor', routineStart);
+if (routineStart < 0 || routineEnd < 0) fail('Fauna daily-routine helper could not be isolated for tests.');
+else {
+  const routineSource = html.slice(routineStart, routineEnd) + ';globalThis.getFaunaDailyRoutineWeights=getFaunaDailyRoutineWeights;';
+  const routineSandbox = { THREE: { MathUtils: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } } };
+  try {
+    runInNewContext(routineSource, routineSandbox, { timeout: 1000 });
+    const weights = routineSandbox.getFaunaDailyRoutineWeights;
+    const diurnalDay = weights('diurnal', 0, 0, .5, .3);
+    const diurnalNight = weights('diurnal', 1, 0, .5, .3);
+    assert.ok(diurnalNight.rest > diurnalDay.rest, 'Diurnal fauna should favour rest during night.');
+    assert.ok(diurnalNight.graze < diurnalDay.graze, 'Diurnal routine grazing should soften at night.');
+    const nocturnalDay = weights('nocturnal', 0, 0, .5, .3);
+    const nocturnalNight = weights('nocturnal', 1, 0, .5, .3);
+    assert.ok(nocturnalDay.rest > nocturnalNight.rest, 'Nocturnal fauna should favour rest during daytime.');
+    const crepuscularDusk = weights('crepuscular', 0, 1, .5, .3);
+    const crepuscularDeepNight = weights('crepuscular', 1, 0, .5, .3);
+    assert.ok(crepuscularDeepNight.rest > crepuscularDusk.rest, 'Crepuscular fauna should favour twilight activity over deep-night activity.');
+    for (const result of [diurnalDay, diurnalNight, nocturnalDay, nocturnalNight, crepuscularDusk, crepuscularDeepNight]) {
+      assert.ok(result.graze >= .08 && result.graze <= 1.4);
+      assert.ok(result.rest >= .08 && result.rest <= 1.6);
+      assert.ok(result.wander >= .18);
+    }
+    const malformed = weights('unknown', NaN, Infinity, 'bad', null);
+    assert.ok(Number.isFinite(malformed.graze) && Number.isFinite(malformed.rest) && Number.isFinite(malformed.wander), 'Malformed preferences must produce finite weights.');
+    checked++;
+    console.log('Fauna circadian routine tests passed: diurnal, nocturnal, crepuscular and bounded malformed-input handling.');
+  } catch (error) {
+    fail('Fauna circadian routine tests failed: ' + (error.stack || error.message));
   }
 }
 

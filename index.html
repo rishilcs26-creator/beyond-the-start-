@@ -688,6 +688,8 @@ const savedDayPhase=Number(planetData.dayCycle?.phase);
 const planetDayCycle={phase:THREE.MathUtils.clamp(Number.isFinite(savedDayPhase)?savedDayPhase:.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0,restored:false};
 function getFaunaDailyActivityMultiplier(cycle,night,twilight){const n=Math.max(0,Math.min(1,Number.isFinite(Number(night))?Number(night):0)),t=Math.max(0,Math.min(1,Number.isFinite(Number(twilight))?Number(twilight):0));if(cycle==='nocturnal')return Math.max(.35,Math.min(1,.42+.58*n+.16*t));if(cycle==='crepuscular')return Math.max(.35,Math.min(1,.58+.42*t-.12*n));if(cycle==='diurnal')return Math.max(.35,Math.min(1,1-.48*n-.12*t));return .8}
 function getFaunaGaitActivityMultiplier(cycle,state,isFleeing,night,twilight){if(isFleeing||!(state==='wander'||state==='inspect'))return 1;return getFaunaDailyActivityMultiplier(cycle,night,twilight)}
+// BULK 166 • Circadian activity gently shifts the existing routine balance, without overriding needs or threat responses.
+function getFaunaDailyRoutineWeights(cycle,night,twilight,grazeBias,restBias){const activity=getFaunaDailyActivityMultiplier(cycle,night,twilight),grazeBase=Number.isFinite(Number(grazeBias))?THREE.MathUtils.clamp(Number(grazeBias),0,1.4):.5,restBase=Number.isFinite(Number(restBias))?THREE.MathUtils.clamp(Number(restBias),0,1.4):.35,graze=THREE.MathUtils.clamp(grazeBase*(.72+.28*activity),.08,1.4),rest=THREE.MathUtils.clamp(restBase+(1-activity)*.95,.08,1.6),wander=Math.max(.18,1.05-graze*.48-rest*.52);return {graze,rest,wander,activity}}
 const planetNightFactor=()=>planetDayCycle.night,planetNightGlowColor=new THREE.Color(0xc3edff),planetDayColor=new THREE.Color(0xffe0ad),planetDuskColor=new THREE.Color(0xffa875);
 planetSurface.add(planetDayKey.target);planetDayKey.target.position.set(surfaceCenter.x,0,surfaceCenter.z);
 
@@ -1855,7 +1857,7 @@ for(const animal of wildlifeActors){
   const shelterWindow=stormActive&&!animal.rare&&dist>fearRadius+2;
   const drinkWindow=!stormActive&&dist>9&&((elapsed+animal.phase*4)%31)<7;
   // Personality-weighted routine: grazing, resting and roaming are not synchronized across the group.
-  const grazeWeight=animal.grazeBias||.5,restWeight=animal.restBias||.35,wanderWeight=Math.max(.18,1.05-grazeWeight*.48-restWeight*.52);
+  const routineWeights=getFaunaDailyRoutineWeights(animal.activityCycle,planetDayCycle.night,planetDayCycle.twilight,animal.grazeBias,animal.restBias),grazeWeight=routineWeights.graze,restWeight=routineWeights.rest,wanderWeight=routineWeights.wander;
   const routineTotal=grazeWeight+restWeight+wanderWeight;
   const routineRoll=(Math.sin((elapsed+animal.phase*6.7)*.115)*.5+.5)*routineTotal;
   const routineState=routineRoll<restWeight?'rest':routineRoll<restWeight+grazeWeight?'graze':'wander';
