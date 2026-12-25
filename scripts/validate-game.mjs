@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function getFloraRecoveryDelta','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function getFloraRecoveryDelta','function getForageSignalFollowDuration','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -523,6 +523,32 @@ else {
     console.log('Flora recovery ecology tests passed: grazing rest, pollination, drought, wind, season, species and malformed inputs.');
   } catch (error) {
     fail('Flora recovery ecology tests failed: ' + (error.stack || error.message));
+  }
+}
+
+
+
+const forageSignalStart = html.indexOf('function getForageSignalFollowDuration(');
+const forageSignalEnd = html.indexOf('const planetNightFactor', forageSignalStart);
+if (forageSignalStart < 0 || forageSignalEnd < 0) fail('Forage-call response helper could not be isolated for tests.');
+else {
+  const forageSignalSource = html.slice(forageSignalStart, forageSignalEnd) + ';globalThis.getForageSignalFollowDuration=getForageSignalFollowDuration;';
+  const forageSignalSandbox = {};
+  try {
+    runInNewContext(forageSignalSource, forageSignalSandbox, { timeout: 1000 });
+    const duration = forageSignalSandbox.getForageSignalFollowDuration;
+    assert.ok(duration('wander', false, false, 0, 5, 2, 3, 9) > 0, 'A calm ordinary animal should follow an active food call without needing a separate social-peer lock.');
+    assert.equal(duration('flee', false, false, 0, 5, 2, 3, 9), 0, 'Fleeing animals must ignore food calls.');
+    assert.equal(duration('wander', true, false, 0, 5, 2, 3, 9), 0, 'Rare fauna must not be pulled into common-group food calls.');
+    assert.equal(duration('wander', false, true, 0, 5, 2, 3, 9), 0, 'Storm conditions must suppress routine food-call following.');
+    assert.equal(duration('wander', false, false, 8, 5, 2, 3, 9), 0, 'Animals under active threat memory must not follow.');
+    assert.equal(duration('wander', false, false, 0, 5, NaN, 3, 9), 0, 'Invalid food coordinates must be rejected.');
+    assert.equal(duration('wander', false, false, 0, 5, 2, 3, 5), 0, 'Expired calls must not trigger following.');
+    assert.ok(duration('wander', false, false, 0, 5, 2, 3, 100) <= 4.2, 'Follow duration must remain bounded.');
+    checked++;
+    console.log('Forage-call response tests passed: independent group response, threat/storm/rare exclusions and bounded duration.');
+  } catch (error) {
+    fail('Forage-call response tests failed: ' + (error.stack || error.message));
   }
 }
 
