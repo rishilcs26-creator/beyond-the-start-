@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `flora/build-165-native-plant-diversity`  
+Reviewed source baseline: `flora/build-166-resonance-orchid-discovery`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -132,6 +132,14 @@ Expands the procedural planetary flora catalog from four to seven named species 
 Each species has its own leaf material palette, pod silhouette, leaf count, sway/pulse/attention/spread profile and explicit native-biome affinity. Existing fauna forage-preference arrays are expanded to seven plant species so the food-web simulation can express species-specific tastes.
 
 Automated tests cover the seven-name catalog, unique pod geometry markers, material reuse, feeding preference shape and positive/negative biome-native distribution. This is a diversity expansion, not an increase in total plant actor count; final visual composition and plant density still need runtime review.
+
+## 3E. Build 166 — optional Resonance Orchid discovery
+
+Adds one rare Resonance Orchid near the ancient resonator. It is hidden until the player activates the resonator, and it only blooms on its native temperate, ancient-forest, wetland and floating-island biomes. Its six luminous petals, faceted core and soft halo use a dedicated procedural model.
+
+The bloom is an optional environmental surprise, not a quest objective. When the player or away team encounters it, the species is recorded in the flora journal, the rare-flora discovery flag is persisted, and a short discovery cue plays. Returning to a world restores the bloom only when its resonator signal and native-biome conditions are satisfied.
+
+Validation covers the rare-flora reveal helper, biome gating, ordinary-flora visibility, portable-save boolean validation and species catalog. The actual reveal sequence, audio mix and visual effect still require browser/device review.
 ## 4. Controls and platform considerations
 
 The source describes:
