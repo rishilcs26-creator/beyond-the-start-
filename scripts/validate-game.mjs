@@ -148,8 +148,18 @@ else {
     sandbox.rollbackImportedPetChoice(emptyTransaction, emptyStorage);
     assert.equal(emptyStorage.getItem('aurora-pet-choice'), null);
     assert.throws(() => sandbox.applyImportedPetChoice({ planetData: { playerPet: { kind: 'unknown' } } }, makeStorage()), /unsupported/i);
+    const quotaStorage = makeStorage({ 'aurora-pet-choice': 'mossback' });
+    const originalSet = quotaStorage.setItem;
+    quotaStorage.setItem = (key, value) => { if (key === 'aurora-pet-choice' && value === 'sprout') throw new Error('simulated storage quota failure'); originalSet(key, value); };
+    assert.throws(() => sandbox.applyImportedPetChoice({ planetData: { playerPet: { kind: 'sprout' } } }, quotaStorage), /quota failure/i);
+    assert.equal(quotaStorage.getItem('aurora-pet-choice'), 'mossback');
+    const verifyStorage = makeStorage({ 'aurora-pet-choice': 'glider' });
+    const verifyGet = verifyStorage.getItem;
+    verifyStorage.getItem = key => key === 'aurora-pet-choice' ? 'glider' : verifyGet(key);
+    assert.throws(() => sandbox.applyImportedPetChoice({ planetData: { playerPet: { kind: 'sprout' } } }, verifyStorage), /read-back verification/i);
+    assert.equal(verifyStorage.getItem('aurora-pet-choice'), 'glider');
     checked++;
-    console.log('Portable companion preference transaction tests passed: 8 valid/legacy/rollback cases.');
+    console.log('Portable companion preference transaction tests passed: 10 valid/legacy/rollback/failure cases.');
   } catch (error) {
     fail('Portable companion preference transaction tests failed: ' + error.message);
   }
