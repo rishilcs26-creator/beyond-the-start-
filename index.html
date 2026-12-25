@@ -687,6 +687,7 @@ for(let i=0;i<6;i++){const group=new THREE.Group(),body=new THREE.Mesh(nightMoth
 const savedDayPhase=Number(planetData.dayCycle?.phase);
 const planetDayCycle={phase:THREE.MathUtils.clamp(Number.isFinite(savedDayPhase)?savedDayPhase:.08,0,.9999),cycles:Math.max(0,Number(planetData.dayCycle?.cycles)||0),nextSaveAt:0,skyCheckAt:0,night:0,twilight:0,sunHeight:0,restored:false};
 function getFaunaDailyActivityMultiplier(cycle,night,twilight){const n=Math.max(0,Math.min(1,Number.isFinite(Number(night))?Number(night):0)),t=Math.max(0,Math.min(1,Number.isFinite(Number(twilight))?Number(twilight):0));if(cycle==='nocturnal')return Math.max(.35,Math.min(1,.42+.58*n+.16*t));if(cycle==='crepuscular')return Math.max(.35,Math.min(1,.58+.42*t-.12*n));if(cycle==='diurnal')return Math.max(.35,Math.min(1,1-.48*n-.12*t));return .8}
+function getFaunaGaitActivityMultiplier(cycle,state,isFleeing,night,twilight){if(isFleeing||!(state==='wander'||state==='inspect'))return 1;return getFaunaDailyActivityMultiplier(cycle,night,twilight)}
 const planetNightFactor=()=>planetDayCycle.night,planetNightGlowColor=new THREE.Color(0xc3edff),planetDayColor=new THREE.Color(0xffe0ad),planetDuskColor=new THREE.Color(0xffa875);
 planetSurface.add(planetDayKey.target);planetDayKey.target.position.set(surfaceCenter.x,0,surfaceCenter.z);
 
@@ -1934,7 +1935,8 @@ for(const animal of wildlifeActors){
  animal.group.position.x=THREE.MathUtils.damp(animal.group.position.x,tx,elapsed<animal.fleeUntil?2.8:(animal.state==='graze'||animal.state==='drink'||animal.state==='shelter'||animal.state==='protect')?.45:.7*routineMovement,dt);
  animal.group.position.z=THREE.MathUtils.damp(animal.group.position.z,tz,elapsed<animal.fleeUntil?2.8:(animal.state==='graze'||animal.state==='shelter'||animal.state==='protect')?.45:.7*routineMovement,dt);
  const moving=elapsed<animal.fleeUntil||animal.state==='wander'||animal.state==='inspect'||animal.state==='drink'||animal.state==='wade'||animal.state==='pet-social'||animal.migratingUntil>elapsed;
- animal.gaitBlend=THREE.MathUtils.damp(animal.gaitBlend||0,moving?(animal.state==='flee'?1:dailyActivity):0,animal.state==='flee'?8:4.2,dt);
+ const gaitActivity=getFaunaGaitActivityMultiplier(animal.activityCycle,animal.state,elapsed<animal.fleeUntil||animal.state==='flee',planetDayCycle.night,planetDayCycle.twilight);
+ animal.gaitBlend=THREE.MathUtils.damp(animal.gaitBlend||0,moving?gaitActivity:0,elapsed<animal.fleeUntil||animal.state==='flee'?8:4.2,dt);
  const groupAttending=animal.groupAlarmUntil>elapsed&&animal.state!=='flee';
  const wildlifeFacing=groupAttending?Math.atan2(animal.groupThreatX-animal.group.position.x,animal.groupThreatZ-animal.group.position.z):animal.state==='social'&&socialPeer?Math.atan2(socialPeer.group.position.x-animal.group.position.x,socialPeer.group.position.z-animal.group.position.z):animal.state==='pet-social'?Math.atan2(petGroup.position.x-animal.group.position.x,petGroup.position.z-animal.group.position.z):animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
  animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,wildlifeFacing,animal.state==='inspect'?1.7:2,dt);
