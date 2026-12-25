@@ -1723,6 +1723,12 @@ for(let i=0;i<windFoliage.length;i++){const leaf=windFoliage[i],phase=elapsed*.7
 for(let i=0;i<oasisRings.length;i++){const ring=oasisRings[i],pulse=(elapsed*.22+i*.31)%1;ring.scale.setScalar(.72+pulse*.75);ring.material.opacity=(1-pulse)*.28}
 // A slow, distant patrol path keeps the hunter atmospheric rather than an encounter or combat target.
 const hunterPhase=elapsed*.105;skyHunter.visible=planetWind&&!stormActive;skyHunter.position.set(surfaceCenter.x+Math.sin(hunterPhase)*19,0,surfaceCenter.z-25+Math.cos(hunterPhase*.72)*12);skyHunter.rotation.y=Math.atan2(Math.cos(hunterPhase)*19,-Math.sin(hunterPhase*.72)*8.6);skyHunter.position.y=6.8+Math.sin(elapsed*.72)*.55;for(let i=0;i<hunterWings.length;i++)hunterWings[i].rotation.z=(i===0?-.12:.12)+Math.sin(elapsed*4.2+i*Math.PI)*.22;
+// BUILD 179 • Temperament shapes the quiet moment before a creature decides to retreat.
+function getFaunaApproachResponse(temperament,trust=0,curiosity=.5){
+ const familiar=THREE.MathUtils.clamp(Number(trust)||0,0,1),interest=THREE.MathUtils.clamp(Number(curiosity)||0,0,1);
+ const profile=temperament==='cautious'?{radius:4.25,linger:2.8,kind:'watchful'}:temperament==='gentle'?{radius:3.45,linger:2.1,kind:'soft'}:temperament==='curious'?{radius:2.7,linger:1.65,kind:'curious'}:{radius:3.2,linger:1.8,kind:'neutral'};
+ return {radius:profile.radius-familiar*.9+interest*.35,linger:profile.linger*(1-familiar*.28),kind:profile.kind};
+}
 for(const animal of wildlifeActors){
  if(!animal.group.visible||(animal.rare&&!planetData.beaconActive))continue;
  let nearest={actor:playerAvatar,dx:animal.group.position.x-playerAvatar.position.x,dz:animal.group.position.z-playerAvatar.position.z,dist:Infinity};
@@ -1835,7 +1841,14 @@ for(const animal of wildlifeActors){
   }
   if(animal.dangerMemoryUntil<elapsed){animal.dangerMemoryX=null;animal.dangerMemoryZ=null}
  }
- const alert=dist<fearRadius+3.2&&dist>=fearRadius;
+ const approachResponse=getFaunaApproachResponse(animal.temperament,animal.playerTrust,animal.curiosity);
+ const alert=dist<fearRadius+approachResponse.radius&&dist>=fearRadius;
+ if(alert&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&elapsed>=(animal.approachResponseCheckAt||0)){
+  animal.approachResponseCheckAt=elapsed+5.5+(animal.phase%1)*2;
+  animal.approachResponse=approachResponse.kind;
+  animal.approachResponseUntil=elapsed+approachResponse.linger;
+  if(approachResponse.kind==='curious'&&(animal.playerTrust||0)>.18){animal.callUntil=Math.max(animal.callUntil||0,elapsed+.55);animal.socialSignal='curious-observation'}
+ }
  const enteringFlee=dist<fearRadius&&animal.state!=='flee';
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee';if(enteringFlee){animal.dangerMemoryX=animal.group.position.x;animal.dangerMemoryZ=animal.group.position.z;animal.dangerMemoryUntil=elapsed+42}}
  // Wildlife remembers the hunter's passing and flees away from its actual position.
