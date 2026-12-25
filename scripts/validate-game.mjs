@@ -490,7 +490,7 @@ else {
     assert.ok(html.includes('plantLeafMats[(species+j)%plantLeafMats.length]'));
     assert.ok(html.includes('foragePreference:[[.92,.35,.55,.28,.82,.2,.65]'));
     checked++;
-    console.log('Native flora catalog tests passed: seven named species with distinct seed-pod silhouettes.');
+    console.log('Native flora catalog tests passed: eight named species with distinct seed-pod silhouettes.');
   } catch (error) { fail('Native flora catalog tests failed: ' + error.message); }
 }
 
@@ -539,7 +539,7 @@ else {
     const saved = first.map(point=>({x:point.x,z:point.z}));
     assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, saved))), JSON.parse(JSON.stringify(saved)));
     const movedRare = saved.map((point,index)=>index===2?{x:30,z:30}:point);
-    assert.deepEqual(layoutSandbox.buildPlanetFloraLayout(actors, 4, movedRare)[2], { x:-5, z:-23 });
+    assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, movedRare)[2])), { x:-5, z:-23 });
     assert.ok(first.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.z)&&Math.abs(point.x)<=100&&Math.abs(point.z)<=100));
     checked++;
     console.log('Planet-specific flora layout tests passed: deterministic per-world scatter, distinct worlds, rare anchor and saved-layout restoration.');
