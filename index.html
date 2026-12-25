@@ -544,6 +544,18 @@ function sanitizePlanetWildlifeProfile(profile){
  if(!profile||typeof profile!=='object'||Array.isArray(profile))return {};
  return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity)};
 }
+// BUILD 184 • Canonical, bounded planet-profile indexing across save, restore and travel.
+function sanitizeWorldProfiles(savedProfiles){
+ if(!savedProfiles||typeof savedProfiles!=='object'||Array.isArray(savedProfiles))return {};
+ const clean={};
+ for(const [key,profile] of Object.entries(savedProfiles)){
+  if(!/^(0|[1-9]\d*)$/.test(key))continue;
+  const index=Number(key);
+  if(!Number.isSafeInteger(index)||index<0||index>=50||!profile||typeof profile!=='object'||Array.isArray(profile))continue;
+  clean[String(index)]=sanitizePlanetWildlifeProfile(profile);
+ }
+ return clean;
+}
 function recordCrewFaunaRecognition(worldState,animal,role,elapsed){
  if(!worldState||!animal||!['ENGINEER','XENOECOLOGIST'].includes(role))return {familiarity:0,greeting:false};
  const species=Number.isInteger(animal.speciesIndex)&&animal.speciesIndex>=0?animal.speciesIndex:0;
@@ -816,13 +828,13 @@ function saveCurrentWorldProfile(){
  // Capture the live clock, fauna, flora and companion-facing state before taking the destination snapshot.
  if(planetDayCycle)planetData.dayCycle={phase:Number(planetDayCycle.phase.toFixed(5)),cycles:planetDayCycle.cycles};
  updateUI();
- const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
+ const profiles=sanitizeWorldProfiles(planetData.worldProfiles);
  const snapshot=JSON.parse(JSON.stringify(planetData));
  delete snapshot.worldProfiles;delete snapshot.playerPet;delete snapshot.currentWorldName;delete snapshot.currentWorldIndex;
  profiles[index]=snapshot;planetData.worldProfiles=profiles;updateUI();
 }
 function restoreWorldProfile(index){
- const profiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'?planetData.worldProfiles:{};
+ const profiles=sanitizeWorldProfiles(planetData.worldProfiles);
  const legacyIndex=Number(planetData.currentWorldIndex);
  // Migrate an older save's single active-world record before changing destinations.
  if(Number.isInteger(legacyIndex)&&legacyIndex>=0&&legacyIndex<50&&!profiles[legacyIndex]){
@@ -1318,8 +1330,7 @@ window.addEventListener('keydown',e=>{const tag=document.activeElement?.tagName;
 let worldAudio=null,worldAudioOn=false,ambientGain=null,windGain=null,shipGain=null,waterGain=null,biomeDrone=null,biomeDroneGain=null,noiseSource=null,waterNoiseSource=null,waterTone=null,stepClock=0,lastFootstep=0,lastAmbientCue=0,windGust=.5,windNextUpdate=0;
 const interactables=[{obj:supervisor,name:'Maintenance Supervisor',kind:'npc'}];let collected=0,credits=25,xp=0,questStage=0;try{const save=readStartupCampaign();if(save){const saveVersion=Math.max(0,Number(save.saveVersion)||0);if(save.playerAppearance){Object.assign(playerAppearance,save.playerAppearance);applyPlayerAppearance()}playerName=save.playerName||playerName;document.getElementById('profileName').value=playerName;xp=save.xp||0;credits=save.credits??25;collected=0;questStage=save.questStage||0;sideQuest=save.sideQuest||sideQuest;rankIndex=save.rankIndex||0;repaired=save.repaired||repaired;planetScanned=save.planetScanned||false;skillPoints=save.skillPoints??skillPoints;skills=save.skills||skills;commandAssignments=save.commandAssignments||commandAssignments;commandOps=save.commandOps||commandOps;planetData={...planetData,...(save.planetData||{})};
  // BULK 128 • Validate and migrate local campaign data before any saved world is restored.
- const validProfiles=planetData.worldProfiles&&typeof planetData.worldProfiles==='object'&&!Array.isArray(planetData.worldProfiles)?planetData.worldProfiles:{};
- planetData.worldProfiles=Object.fromEntries(Object.entries(validProfiles).filter(([key,value])=>Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<50&&value&&typeof value==='object'&&!Array.isArray(value)).map(([key,value])=>[key,sanitizePlanetWildlifeProfile(value)]));
+ planetData.worldProfiles=sanitizeWorldProfiles(planetData.worldProfiles);
  const savedWorldIndex=Number(planetData.currentWorldIndex);if(Number.isInteger(savedWorldIndex)&&savedWorldIndex>=0&&savedWorldIndex<50)planetData.currentWorldIndex=savedWorldIndex;else delete planetData.currentWorldIndex;
  planetData.wildlifeMemories=sanitizeWildlifeMemories(planetData.wildlifeMemories);
  planetData.faunaCrewFamiliarity=sanitizeCrewFaunaRecognition(planetData.faunaCrewFamiliarity);
