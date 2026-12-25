@@ -211,7 +211,7 @@ else {
     assert.equal(native(6, 6), true);
     assert.equal(native(6, 2), false);
     checked++;
-    console.log('Biome-native flora distribution tests passed: 7 habitat cases.');
+    console.log('Biome-native flora distribution tests passed: 13 habitat cases.');
   } catch (error) {
     fail('Biome-native flora distribution tests failed: ' + error.message);
   }
@@ -473,6 +473,8 @@ else {
     assert.ok(html.includes('species===4?new THREE.DodecahedronGeometry'));
     assert.ok(html.includes('species===5?new THREE.ConeGeometry'));
     assert.ok(html.includes('species===6?new THREE.OctahedronGeometry'));
+    assert.ok(html.includes('plantLeafMats[(species+j)%plantLeafMats.length]'));
+    assert.ok(html.includes('foragePreference:[[.92,.35,.55,.28,.82,.2,.65]'));
     checked++;
     console.log('Native flora catalog tests passed: seven named species with distinct seed-pod silhouettes.');
   } catch (error) { fail('Native flora catalog tests failed: ' + error.message); }
