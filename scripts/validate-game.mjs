@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -306,5 +306,41 @@ else {
     fail('Field Atlas waypoint tests failed: ' + error.message);
   }
 }
+
+
+const callProfileStart = html.indexOf('const nativeFaunaCallProfiles=');
+const callProfileEnd = html.indexOf('function applyWorldBiome', callProfileStart);
+if (callProfileStart < 0 || callProfileEnd < 0) fail('Native fauna call profiles could not be isolated for tests.');
+else {
+  const callSource = html.slice(callProfileStart, callProfileEnd) + ';globalThis.getNativeFaunaCallProfile = getNativeFaunaCallProfile;';
+  const callSandbox = {};
+  try {
+    runInNewContext(callSource, callSandbox, { timeout: 1000 });
+    const getProfile = callSandbox.getNativeFaunaCallProfile;
+    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5);
+    for (const profile of [crystalback, prismwing, mirebell]) {
+      for (const type of ['alarm','family','forage','recognition','social']) assert.equal(profile[type].length, 2);
+      assert.ok(profile.spacing > 0 && profile.duration > 0);
+    }
+    assert.equal(crystalback.wave, 'triangle');
+    assert.ok(prismwing.recognition[0] > crystalback.recognition[0]);
+    assert.ok(prismwing.spacing < crystalback.spacing);
+    assert.ok(mirebell.duration > prismwing.duration);
+    assert.equal(getProfile(0), null);
+    checked++;
+    console.log('Native fauna call-profile tests passed: three species, five call contexts and distinct acoustic envelopes.');
+  } catch (error) {
+    fail('Native fauna call-profile tests failed: ' + error.message);
+  }
+}
+
+
+const unguardedFaunaPeers = [
+  'if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;',
+  'if(peer===animal||peer.rare)continue;'
+];
+for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A hidden-fauna social loop is missing its visibility guard.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
