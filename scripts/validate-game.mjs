@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function getFloraRecoveryDelta','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -489,6 +489,40 @@ else {
     console.log('Fauna forage recovery tests passed: patch rotation, cooldown expiry, hidden/depleted rejection and malformed-input safety.');
   } catch (error) {
     fail('Fauna forage recovery tests failed: ' + (error.stack || error.message));
+  }
+}
+
+
+
+const floraRecoveryStart = html.indexOf('function getFloraRecoveryDelta(');
+const floraRecoveryEnd = html.indexOf('const planetNightFactor', floraRecoveryStart);
+if (floraRecoveryStart < 0 || floraRecoveryEnd < 0) fail('Flora recovery helper could not be isolated for tests.');
+else {
+  const floraRecoverySource = html.slice(floraRecoveryStart, floraRecoveryEnd) + ';globalThis.getFloraRecoveryDelta=getFloraRecoveryDelta;';
+  const floraSandbox = { THREE: { MathUtils: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } } };
+  try {
+    runInNewContext(floraRecoverySource, floraSandbox, { timeout: 1000 });
+    const delta = floraSandbox.getFloraRecoveryDelta;
+    const healthy = delta(0, .8, .7, 0, 0, 0, 40);
+    const depleted = delta(0, .8, .7, 0, 0, 0, 0);
+    assert.ok(healthy > depleted, 'Rested flora should recover faster than recently grazed flora.');
+    const pollinated = delta(0, .8, .7, 8, 0, 0, 40);
+    assert.ok(pollinated > healthy, 'Pollination history should support recovery.');
+    const drought = delta(0, .2, .2, 0, 0, 0, 40);
+    assert.ok(drought < healthy, 'Dry, nutrient-poor conditions should reduce recovery.');
+    const storm = delta(0, .8, .7, 0, 0, 1, 40);
+    assert.ok(storm < healthy, 'Strong wind stress should reduce recovery.');
+    const seasonal = delta(0, .8, .7, 0, 2, 0, 40);
+    assert.ok(seasonal < healthy, 'The dormant season should temper recovery.');
+    const resilient = delta(2, .8, .7, 0, 0, 0, 40);
+    assert.ok(resilient > healthy, 'Resilient flora species should recover at their distinct rate.');
+    for (const args of [[NaN, NaN, Infinity, NaN, NaN, Infinity, NaN], ['bad', 'bad', 'bad', 'bad', 'bad', 'bad', 'bad']]) {
+      assert.ok(Number.isFinite(delta(...args)), 'Malformed ecology inputs must never produce a non-finite recovery delta.');
+    }
+    checked++;
+    console.log('Flora recovery ecology tests passed: grazing rest, pollination, drought, wind, season, species and malformed inputs.');
+  } catch (error) {
+    fail('Flora recovery ecology tests failed: ' + (error.stack || error.message));
   }
 }
 
