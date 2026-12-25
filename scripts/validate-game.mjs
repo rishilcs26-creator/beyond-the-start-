@@ -605,4 +605,38 @@ else {
   }
 }
 
+
+const frameDiagnosticsStart = html.indexOf('function showAuroraRuntimeError(');
+const animateStart = html.indexOf('function animate(frameNow=');
+const animateEnd = html.indexOf('function getAuroraOrientationMode', animateStart);
+if (frameDiagnosticsStart < 0 || animateStart < 0 || animateEnd < 0) fail('World-frame diagnostics or animation loop could not be located.');
+else {
+  const frameLoop = html.slice(frameDiagnosticsStart, animateEnd);
+  assert.ok(frameLoop.includes("showAuroraRuntimeError('WORLD UPDATE',frameError)"), 'World-update exceptions must be isolated and reported.');
+  assert.ok(frameLoop.includes("showAuroraRuntimeError('WORLD RENDER',renderError)"), 'Renderer exceptions must be isolated and reported.');
+  assert.ok(frameLoop.includes("renderer.info.render.calls===0"), 'An empty frame must produce an on-screen diagnostic.');
+  checked++;
+  console.log('World rendering regression checks passed: update isolation, render isolation and empty-frame diagnostics.');
+}
+
+const petHudStart = html.indexOf("const petHud=document.createElement('div')");
+const petHudEnd = html.indexOf('const updatePetHud=', petHudStart);
+if (petHudStart < 0 || petHudEnd < 0) fail('Companion HUD markup could not be isolated for layout checks.');
+else {
+  const petHudSource = html.slice(petHudStart, petHudEnd);
+  assert.ok(petHudSource.includes("petHudToggle.id='petHudToggle'"), 'Companion HUD must expose its collapse toggle.');
+  assert.ok(petHudSource.includes("makePetHudGroup('petHudSocial'"), 'Wildlife status and friend control must be grouped.');
+  assert.ok(petHudSource.includes("makePetHudGroup('petHudAbilities'"), 'Companion abilities must be grouped separately.');
+  assert.ok(html.includes("'HABITAT '+petState.habitatMoments.length+' · SHELTERS '"), 'Habitat count must use the unambiguous dot separator.');
+  assert.ok(html.includes('#petHud .petHudStats>span{white-space:nowrap'), 'Companion status values must not wrap mid-value.');
+  assert.ok(html.includes('#mission{top:68px!important}'), 'Mobile landscape mission panel must clear the top-left brand.');
+  checked++;
+  console.log('Companion HUD regression checks passed: collapse control, grouped wildlife/ability controls, single-line stats and title spacing.');
+}
+
+assert.ok(html.includes("sprout:{name:'Pipkin'") && html.includes("mossback:{name:'Moss'"), 'Sproutling/Pipkin and Moss companion profiles must remain distinct.');
+assert.ok(html.includes("petFieldGiftButton').addEventListener('click'") && html.includes(":'LUMEN CALL'"), 'Lumen Call must remain the sprout profile field-gift ability label.');
+checked++;
+console.log('Companion identity/ability binding checks passed: Pipkin, Moss and Lumen Call mapping.');
+ 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
