@@ -690,16 +690,20 @@ const forageLearningStart=html.indexOf('function getFaunaForageLearningBonus(');
 const forageLearningEnd=html.indexOf('function findFaunaForageTarget(',forageLearningStart);
 if(forageLearningStart<0||forageLearningEnd<0)fail('Culturally learned forage helper could not be isolated.');
 else{
- const source=html.slice(forageLearningStart,forageLearningEnd)+';globalThis.getFaunaForageLearningBonus=getFaunaForageLearningBonus;';
+ const forageTargetEnd=html.indexOf('function getForageSignalFollowDuration(',forageLearningEnd);
+ const source=html.slice(forageLearningStart,forageTargetEnd)+';globalThis.getFaunaForageLearningBonus=getFaunaForageLearningBonus;globalThis.findFaunaForageTarget=findFaunaForageTarget;';
  try{
   const sandbox={THREE:{MathUtils:{clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}}};runInNewContext(source,sandbox,{timeout:1000});
-  const bonus=sandbox.getFaunaForageLearningBonus;
+  const bonus=sandbox.getFaunaForageLearningBonus,target=sandbox.findFaunaForageTarget;
   assert.equal(bonus(2,-1,.9),0,'Unlearned fauna must retain baseline forage scoring.');
   assert.ok(bonus(2,2,.7)>0,'Cultural knowledge should favour a learned forage species.');
   assert.equal(bonus(1,2,.7),0,'Learned forage preference must not favour a different species.');
   assert.equal(bonus(2,2,9),1.1,'Cultural forage preference must remain capped.');
   assert.equal(bonus(2,2,NaN),0,'Malformed cultural knowledge must safely fall back to baseline.');
   assert.equal(bonus(2,-4,-1),0,'Invalid learned species and negative knowledge must not create a preference.');
+  const plants=[{species:0,group:{visible:true,position:{x:1,z:0}},vitality:.9,soilNutrient:.5},{species:1,group:{visible:true,position:{x:1.5,z:0}},vitality:.9,soilNutrient:.5}];
+  assert.equal(target(plants,0,0,[.5,.5],-1,0,10,-1,0),0,'Novices should keep the existing nearest-equivalent forage choice.');
+  assert.equal(target(plants,0,0,[.5,.5],-1,0,10,1,1),1,'Experienced fauna should favour a learned species when nearby options are otherwise comparable.');
   checked++;
   console.log('Culturally learned forage tests passed: novice baseline, matching species preference, mismatch, bounds and malformed values.');
  }catch(error){fail('Culturally learned forage tests failed: '+(error.stack||error.message));}
