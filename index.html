@@ -480,6 +480,47 @@ function startCaptainMoment(member){
 // BUILD 51 • DISTINCT CREW IDENTITY, HABITS & PERSONAL OPINIONS.
 // These authored preferences make the same discovery feel different to each specialist.
 awayTeam.forEach(member=>{const m=member.mind;if(!m)return;m.identity=member.role==='ENGINEER'?{curiosityStyle:'analytical',riskTolerance:.68,fieldPriority:'structures',socialStyle:'dry-warm',favoriteDiscovery:'resonator',patience:.74}:{curiosityStyle:'intuitive',riskTolerance:.38,fieldPriority:'living systems',socialStyle:'expressive',favoriteDiscovery:'wildlife',patience:.91};m.habits=member.role==='ENGINEER'?{checkEquipment:true,inspectPatterns:true,quietIntervals:1.18}:{checkEquipment:false,inspectPatterns:false,quietIntervals:1.42};m.opinions=m.opinions||{lastDisagreement:'',agreement:0,sharedTalks:0,relationshipArc:'new'};m.opinions.sharedTalks=Number(m.opinions.sharedTalks)||0;m.opinions.relationshipArc=m.opinions.relationshipArc||'new';});
+// BUILD 177 • Species-aware away-team field observation profiles.
+// Profiles are shared static data: the animation loop reads them without creating meshes or per-frame objects.
+const crewWildlifeObservationProfiles=[
+ {engineer:{tempo:2.7,left:-.28,right:-.5,head:-.07,spread:-.08,dwell:3.4,cooldown:24},xenobiologist:{tempo:3.2,left:-.36,right:-.44,head:-.1,spread:.1,dwell:3.4,cooldown:24}},
+ {engineer:{tempo:3.1,left:-.34,right:-.46,head:-.09,spread:-.04,dwell:4.1,cooldown:28},xenobiologist:{tempo:3.7,left:-.42,right:-.5,head:-.13,spread:.14,dwell:4.1,cooldown:28}},
+ {engineer:{tempo:2.4,left:-.3,right:-.54,head:-.05,spread:-.1,dwell:3.7,cooldown:26},xenobiologist:{tempo:2.9,left:-.38,right:-.48,head:-.08,spread:.08,dwell:3.7,cooldown:26}},
+ {engineer:{tempo:3.4,left:-.25,right:-.58,head:-.12,spread:-.06,dwell:4.4,cooldown:31},xenobiologist:{tempo:4.1,left:-.4,right:-.46,head:-.16,spread:.18,dwell:4.4,cooldown:31}},
+ {engineer:{tempo:4.2,left:-.32,right:-.48,head:-.04,spread:-.12,dwell:3.2,cooldown:22},xenobiologist:{tempo:4.8,left:-.46,right:-.4,head:-.06,spread:.22,dwell:3.2,cooldown:22}},
+ {engineer:{tempo:2.2,left:-.3,right:-.52,head:-.14,spread:-.08,dwell:4.6,cooldown:34},xenobiologist:{tempo:2.6,left:-.38,right:-.54,head:-.18,spread:.12,dwell:4.6,cooldown:34}}
+];
+function getCrewWildlifeObservationProfile(role,speciesIndex){
+ const index=Number.isInteger(speciesIndex)&&speciesIndex>=0&&speciesIndex<crewWildlifeObservationProfiles.length?speciesIndex:0;
+ const profiles=crewWildlifeObservationProfiles[index];
+ return role==='ENGINEER'?profiles.engineer:profiles.xenobiologist;
+}
+// BUILD 178 • Persistent, species-specific recognition between the away team and native fauna.
+function sanitizeCrewFaunaRecognition(savedRecords){
+ if(!savedRecords||typeof savedRecords!=='object'||Array.isArray(savedRecords))return {};
+ const clean={};
+ for(const [key,value] of Object.entries(savedRecords)){
+  if(!/^[0-5]:(ENGINEER|XENOECOLOGIST)$/.test(key)||!value||typeof value!=='object'||Array.isArray(value))continue;
+  clean[key]={familiarity:Math.max(0,Math.min(1,Number(value.familiarity)||0)),encounters:Math.max(0,Math.min(999,Math.floor(Number(value.encounters)||0))),lastEncounterAt:0,lastGreetingAt:-999};
+ }
+ return clean;
+}
+function recordCrewFaunaRecognition(worldState,animal,role,elapsed){
+ if(!worldState||!animal||!['ENGINEER','XENOECOLOGIST'].includes(role))return {familiarity:0,greeting:false};
+ const species=Number.isInteger(animal.speciesIndex)&&animal.speciesIndex>=0?animal.speciesIndex:0;
+ const key=String(species)+':'+role;
+ const records=worldState.faunaCrewFamiliarity||(worldState.faunaCrewFamiliarity={});
+ let record=records[key];
+ if(!record||typeof record!=='object'||Array.isArray(record))record=records[key]={familiarity:0,encounters:0,lastEncounterAt:0,lastGreetingAt:-999};
+ if(elapsed-(record.lastEncounterAt||0)>8){
+  record.familiarity=Math.min(1,(Number(record.familiarity)||0)+.075);
+  record.encounters=Math.min(999,(Number(record.encounters)||0)+1);
+  record.lastEncounterAt=elapsed;
+ }
+ const greeting=record.familiarity>=.225&&elapsed-(record.lastGreetingAt||-999)>=42;
+ if(greeting)record.lastGreetingAt=elapsed;
+ return {familiarity:record.familiarity,greeting};
+}
 function crewOpinion(member,event){const m=member?.mind;if(!m)return '';if(event==='resonator')return m.identity.curiosityStyle==='analytical'?'measure the signal before we decide what it means':'listen to what the place is telling us';if(event==='wildlife')return m.identity.riskTolerance>.55?'observe from a safe distance and map its movement':'give it room and let it choose whether to return';if(event==='discovery')return m.identity.fieldPriority==='structures'?'understand how it is built':'understand what depends on it';return 'take our time and learn from the place';}
 function rememberCrew(member,event,detail=''){
  const mind=member?.mind;if(!mind)return;
@@ -774,7 +815,8 @@ function getFaunaGaitActivityMultiplier(cycle,state,isFleeing,night,twilight){if
 // BULK 166 • Circadian activity gently shifts the existing routine balance, without overriding needs or threat responses.
 function getFaunaDailyRoutineWeights(cycle,night,twilight,grazeBias,restBias){const activity=getFaunaDailyActivityMultiplier(cycle,night,twilight),grazeBase=Number.isFinite(Number(grazeBias))?THREE.MathUtils.clamp(Number(grazeBias),0,1.4):.5,restBase=Number.isFinite(Number(restBias))?THREE.MathUtils.clamp(Number(restBias),0,1.4):.35,graze=THREE.MathUtils.clamp(grazeBase*(.72+.28*activity),.08,1.4),rest=THREE.MathUtils.clamp(restBase+(1-activity)*.95,.08,1.6),wander=Math.max(.18,1.05-graze*.48-rest*.52);return {graze,rest,wander,activity}}
 // BULK 167 • Fauna remember a recently grazed patch long enough to let it recover, then revisit it naturally.
-function findFaunaForageTarget(plants,x,z,preference,avoidIndex,avoidUntil,now){if(!Array.isArray(plants)||!Number.isFinite(Number(x))||!Number.isFinite(Number(z)))return -1;const px=Number(x),pz=Number(z),time=Number.isFinite(Number(now))?Number(now):0,avoid=Number.isFinite(Number(avoidUntil))?Number(avoidUntil):0;let best=-1,bestScore=Infinity;for(let i=0;i<Math.min(plants.length,64);i++){const plant=plants[i];if(!plant||plant.group?.visible!==true)continue;const gx=Number(plant.group.position?.x),gz=Number(plant.group.position?.z),vitality=Number(plant.vitality);if(!Number.isFinite(gx)||!Number.isFinite(gz)||!Number.isFinite(vitality)||vitality<=.32||i===avoidIndex&&time<avoid)continue;const distance=Math.hypot(gx-px,gz-pz);if(distance>=14)continue;const rawTaste=Number(preference?.[plant.species]),taste=Number.isFinite(rawTaste)?Math.max(0,Math.min(1,rawTaste)):.35,rawSoil=Number(plant.soilNutrient),soil=Number.isFinite(rawSoil)?Math.max(0,Math.min(1,rawSoil)):.28,score=distance+(1-taste)*5+(1-vitality)*2-soil*1.2;if(score<bestScore){best=i;bestScore=score}}return best}
+function getFaunaForageLearningBonus(plantSpecies,learnedForageIndex,culturalKnowledge){const learned=Number.isInteger(learnedForageIndex)?learnedForageIndex:-1,knowledge=Number.isFinite(Number(culturalKnowledge))?THREE.MathUtils.clamp(Number(culturalKnowledge),0,1):0;return learned>=0&&plantSpecies===learned?knowledge*1.1:0}
+function findFaunaForageTarget(plants,x,z,preference,avoidIndex,avoidUntil,now,learnedForageIndex=-1,culturalKnowledge=0){if(!Array.isArray(plants)||!Number.isFinite(Number(x))||!Number.isFinite(Number(z)))return -1;const px=Number(x),pz=Number(z),time=Number.isFinite(Number(now))?Number(now):0,avoid=Number.isFinite(Number(avoidUntil))?Number(avoidUntil):0;let best=-1,bestScore=Infinity;for(let i=0;i<Math.min(plants.length,64);i++){const plant=plants[i];if(!plant||plant.group?.visible!==true)continue;const gx=Number(plant.group.position?.x),gz=Number(plant.group.position?.z),vitality=Number(plant.vitality);if(!Number.isFinite(gx)||!Number.isFinite(gz)||!Number.isFinite(vitality)||vitality<=.32||i===avoidIndex&&time<avoid)continue;const distance=Math.hypot(gx-px,gz-pz);if(distance>=14)continue;const rawTaste=Number(preference?.[plant.species]),taste=Number.isFinite(rawTaste)?Math.max(0,Math.min(1,rawTaste)):.35,rawSoil=Number(plant.soilNutrient),soil=Number.isFinite(rawSoil)?Math.max(0,Math.min(1,rawSoil)):.28,learnedBonus=getFaunaForageLearningBonus(plant.species,learnedForageIndex,culturalKnowledge),score=distance+(1-taste)*5+(1-vitality)*2-soil*1.2-learnedBonus;if(score<bestScore){best=i;bestScore=score}}return best}
 function getForageSignalFollowDuration(state,isRare,stormActive,threatUntil,now,x,z,signalUntil){const time=Number.isFinite(Number(now))?Number(now):0,threat=Number.isFinite(Number(threatUntil))?Number(threatUntil):0,signal=Number.isFinite(Number(signalUntil))?Number(signalUntil):0,px=Number(x),pz=Number(z);if(state!=='wander'||isRare||stormActive||time<threat||signal<=time||!Number.isFinite(px)||!Number.isFinite(pz))return 0;return Math.min(4.2,Math.max(.8,signal-time))}
 function getFloraRecoveryDelta(species,moisture,soilNutrient,pollinationCount,season,windStress,timeSinceGraze){const m=Number.isFinite(Number(moisture))?THREE.MathUtils.clamp(Number(moisture),.12,1):.58,soil=Number.isFinite(Number(soilNutrient))?THREE.MathUtils.clamp(Number(soilNutrient),0,1):.28,pollination=Number.isFinite(Number(pollinationCount))?THREE.MathUtils.clamp(Number(pollinationCount),0,8):0,seasonIndex=Number.isFinite(Number(season))?Math.max(0,Math.min(3,Math.floor(Number(season)))):0,wind=Number.isFinite(Number(windStress))?THREE.MathUtils.clamp(Number(windStress),0,1):0,idle=Number.isFinite(Number(timeSinceGraze))?Math.max(0,Number(timeSinceGraze)):0,speciesRate=[1,.92,1.12,.96][Math.max(0,Math.min(3,Math.floor(Number(species)||0)))],seasonRate=[1.05,1,.82,.94][seasonIndex],base=(m>.52?.012:-.009)+soil*.012,recovery=idle>24?.018+soil*.012:0,pollinationSupport=pollination*.0007,droughtPenalty=m<.3?.004:0,windPenalty=wind*.004;return (base+recovery)*speciesRate*seasonRate+pollinationSupport-droughtPenalty-windPenalty}
 const planetNightFactor=()=>planetDayCycle.night,planetNightGlowColor=new THREE.Color(0xc3edff),planetDayColor=new THREE.Color(0xffe0ad),planetDuskColor=new THREE.Color(0xffa875);
@@ -1241,6 +1283,7 @@ const interactables=[{obj:supervisor,name:'Maintenance Supervisor',kind:'npc'}];
  planetData.worldProfiles=Object.fromEntries(Object.entries(validProfiles).filter(([key,value])=>Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<50&&value&&typeof value==='object'&&!Array.isArray(value)));
  const savedWorldIndex=Number(planetData.currentWorldIndex);if(Number.isInteger(savedWorldIndex)&&savedWorldIndex>=0&&savedWorldIndex<50)planetData.currentWorldIndex=savedWorldIndex;else delete planetData.currentWorldIndex;
  planetData.wildlifeMemories=Array.isArray(planetData.wildlifeMemories)?planetData.wildlifeMemories.slice(0,24):[];
+ planetData.faunaCrewFamiliarity=sanitizeCrewFaunaRecognition(planetData.faunaCrewFamiliarity);
  planetData.floraRecords=Array.isArray(planetData.floraRecords)?planetData.floraRecords.slice(0,32):[];
  planetData.seedlingRecords=Array.isArray(planetData.seedlingRecords)?planetData.seedlingRecords.slice(0,8):[];
  if(planetData.dayCycle&&typeof planetData.dayCycle==='object')planetData.dayCycle={phase:THREE.MathUtils.clamp(Number(planetData.dayCycle.phase)||0,0,.9999),cycles:Math.max(0,Math.min(9999,Number(planetData.dayCycle.cycles)||0))};
@@ -1578,6 +1621,20 @@ let activeMocap=null,mocapMixer=null,mocapRequest=0;
 function clearMocap(){if(mocapMixer){mocapMixer.stopAllAction();mocapMixer=null}if(activeMocap){rec.group.remove(activeMocap);activeMocap.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}});activeMocap=null}}
 window.playMocap=function(id){const clip=mocapClips[id];if(!clip)return;const request=++mocapRequest;clearMocap();toast('Loading '+clip.label+'…');mocapLoader.load('./assets/mocap/'+clip.file,fbx=>{if(request!==mocapRequest)return;const bounds=new THREE.Box3().setFromObject(fbx),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const height=Math.max(size.y,.01);fbx.scale.setScalar(2.35/height);fbx.position.set(-center.x*fbx.scale.x,.3-bounds.min.y*fbx.scale.y,-7.1-center.z*fbx.scale.z);fbx.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const apply=m=>{m.transparent=true;m.opacity=.82;m.depthWrite=false;m.emissive=new THREE.Color(0x164b62);m.emissiveIntensity=.55;m.needsUpdate=true};if(Array.isArray(o.material))o.material.forEach(apply);else if(o.material)apply(o.material)}});rec.group.add(fbx);activeMocap=fbx;if(fbx.animations&&fbx.animations.length){mocapMixer=new THREE.AnimationMixer(fbx);mocapMixer.clipAction(fbx.animations[0]).reset().play()}toast(clip.label+' • hologram active')},undefined,error=>{if(request===mocapRequest)toast('Motion file missing: add '+clip.file+' to assets/mocap/')})};
 const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const crewWorldScratch=new THREE.Vector3();let cameraCollisionDistance=0;function showAuroraRuntimeError(stage,error){if(window.__auroraRuntimeErrorShown)return;window.__auroraRuntimeErrorShown=true;const panel=document.createElement('div');panel.id='auroraRuntimeDiagnostic';panel.style.cssText='position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1002;max-width:min(92vw,560px);padding:9px 12px;border:1px solid #e5a66b99;border-radius:10px;background:rgba(38,19,16,.94);color:#ffe8d6;font:600 10px/1.5 monospace;white-space:normal;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 5px 24px #0008';const message=error&&error.message?error.message:String(error||'Unknown error');panel.textContent='AURORA '+stage+' ERROR · '+message+' · scene objects '+scene.children.length+' · canvas '+renderer.domElement.width+'×'+renderer.domElement.height;document.body.appendChild(panel);console.error('[AURORA '+stage+']',error)}window.addEventListener('error',event=>showAuroraRuntimeError('SCRIPT',event.error||event.message));window.addEventListener('unhandledrejection',event=>showAuroraRuntimeError('ASYNC',event.reason));
+// BUILD 180 • Precomputed scalar temperament response; no per-frame profile objects.
+function getFaunaApproachRadius(temperament,trust=0,curiosity=.5){
+ const familiar=THREE.MathUtils.clamp(Number(trust)||0,0,1),interest=THREE.MathUtils.clamp(Number(curiosity)||0,0,1);
+ const base=temperament==='cautious'?4.25:temperament==='gentle'?3.45:temperament==='curious'?2.7:3.2;
+ return base-familiar*.9+interest*.35;
+}
+// BUILD 181 • Learned call vocabulary improves signal reach and response confidence.
+function getFaunaLearnedSignalProfile(learnedSignals=0,culturalKnowledge=0,learnedAlarmResponse=0){
+ const vocabulary=Math.max(0,Math.min(5,Number(learnedSignals)||0));
+ const culture=Math.max(0,Math.min(1,Number(culturalKnowledge)||0));
+ const alarmSkill=Math.max(0,Math.min(1,Number(learnedAlarmResponse)||0));
+ return {reach:Math.min(4,vocabulary*.48+culture*1.15),response:Math.min(.9,vocabulary*.075+culture*.22+alarmSkill*.24)};
+}
+// BUILD 181 • Learned call vocabulary improves signal reach and response confidence.
 function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(document.visibilityState==='hidden'||webglContextLost)return;if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);if(mobileGPU){renderPerfWindow+=dt;renderPerfFrames++;if(renderPerfWindow>=4){const measuredFps=renderPerfFrames/renderPerfWindow;let nextScale=adaptiveRenderScale;if(measuredFps<54)nextScale=Math.max(.72,adaptiveRenderScale-.06);else if(measuredFps>59)nextScale=Math.min(1,adaptiveRenderScale+.025);if(nextScale!==adaptiveRenderScale){adaptiveRenderScale=nextScale;renderer.setPixelRatio(renderScale())}renderPerfWindow=0;renderPerfFrames=0}}const elapsed=clock.elapsedTime;try{for(let i=0;i<nestEggs.length;i++){nestEggs[i].material.emissiveIntensity=.12+(planetData.nestProgress||0)*.32+Math.sin(elapsed*1.7+i)*.035;nestEggs[i].scale.y=1.18+(planetData.nestProgress||0)*.08;}if(elapsed-lastWildlifeSave>45){const growthElapsed=elapsed-lastWildlifeSave;lastWildlifeSave=elapsed;planetData.juvenileGrowth=THREE.MathUtils.clamp((Number(planetData.juvenileGrowth)||0)+growthElapsed/5400,0,1);updateUI()}if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const planetWind=currentArea==='PLANET SURFACE';
@@ -1793,7 +1850,17 @@ for(const animal of wildlifeActors){
   }
   if(animal.dangerMemoryUntil<elapsed){animal.dangerMemoryX=null;animal.dangerMemoryZ=null}
  }
- const alert=dist<fearRadius+3.2&&dist>=fearRadius;
+ const approachRadius=getFaunaApproachRadius(animal.temperament,animal.playerTrust,animal.curiosity);
+ const alert=dist<fearRadius+approachRadius&&dist>=fearRadius;
+ if(alert&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&elapsed>=(animal.approachResponseCheckAt||0)){
+  animal.approachResponseCheckAt=elapsed+5.5+(animal.phase%1)*2;
+  const cautious=animal.temperament==='cautious',curious=animal.temperament==='curious';
+  const familiarity=THREE.MathUtils.clamp(Number(animal.playerTrust)||0,0,1);
+  const linger=(cautious?2.8:curious?1.65:animal.temperament==='gentle'?2.1:1.8)*(1-familiarity*.28);
+  animal.approachResponse=cautious?'watchful':curious?'curious':animal.temperament==='gentle'?'soft':'neutral';
+  animal.approachResponseUntil=elapsed+linger;
+  if(curious&&familiarity>.18){animal.callUntil=Math.max(animal.callUntil||0,elapsed+.55);animal.socialSignal='curious-observation'}
+ }
  const enteringFlee=dist<fearRadius&&animal.state!=='flee';
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee';if(enteringFlee){animal.dangerMemoryX=animal.group.position.x;animal.dangerMemoryZ=animal.group.position.z;animal.dangerMemoryUntil=elapsed+42}}
  // Wildlife remembers the hunter's passing and flees away from its actual position.
@@ -1926,14 +1993,16 @@ for(const animal of wildlifeActors){
     const now=worldAudio.currentTime,dest=ambientGain||worldAudio.destination;
     notes.forEach((hz,index)=>{const osc=worldAudio.createOscillator(),gain=worldAudio.createGain(),start=now+index*spacing;osc.type=waveform;osc.frequency.setValueAtTime(hz*(callProfile?1:1+(animal.speciesIndex||0)*.075),start);gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.018,start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(dest);osc.start(start);osc.stop(start+duration+.02)});
    }
-   const radius=communicationType==='alarm'?18:communicationType==='family'?11:13;
+   const learnedSignalProfile=getFaunaLearnedSignalProfile(animal.learnedSignals,animal.culturalKnowledge,animal.learnedAlarmResponse);
+   const radius=(communicationType==='alarm'?18:communicationType==='family'?11:13)+(communicationType==='alarm'?learnedSignalProfile.reach:learnedSignalProfile.reach*.45);
    for(const peer of wildlifeActors){
     if(peer===animal||peer.rare||!peer.group.visible)continue;
     const separation=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
     if(separation>radius)continue;
-    peer.communicationResponse=communicationType;peer.communicationResponseUntil=Math.max(peer.communicationResponseUntil||0,elapsed+(communicationType==='alarm'?2.1:1.3));
-    if(communicationType==='alarm'){peer.groupThreatX=animal.groupThreatX;peer.groupThreatZ=animal.groupThreatZ;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+1.6)}
-    else if(communicationType==='family'&&peer.familyId===animal.familyId){peer.familyCallUntil=Math.max(peer.familyCallUntil||0,elapsed+1.2)}
+    const peerSignalProfile=getFaunaLearnedSignalProfile(peer.learnedSignals,peer.culturalKnowledge,peer.learnedAlarmResponse);
+    peer.communicationResponse=communicationType;peer.communicationResponseUntil=Math.max(peer.communicationResponseUntil||0,elapsed+(communicationType==='alarm'?2.1:1.3)+peerSignalProfile.response);
+    if(communicationType==='alarm'){peer.groupThreatX=animal.groupThreatX;peer.groupThreatZ=animal.groupThreatZ;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+1.6+peerSignalProfile.response)}
+    else if(communicationType==='family'&&peer.familyId===animal.familyId){peer.familyCallUntil=Math.max(peer.familyCallUntil||0,elapsed+1.2+peerSignalProfile.response*.5)}
     else if(communicationType==='forage'){peer.sharedForageX=animal.sharedForageX;peer.sharedForageZ=animal.sharedForageZ;peer.sharedForageUntil=Math.max(peer.sharedForageUntil||0,elapsed+5)}
    }
    if(communicationType==='alarm'&&!planetData.alarmLanguageObserved){planetData.alarmLanguageObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'wildlife alarm calls','native creatures exchanged distinct warning calls and coordinated responses across their group');updateUI()}
@@ -1955,7 +2024,7 @@ for(const animal of wildlifeActors){
   animal.stateUntil=elapsed+(drinkWindow?3.2:inspectWindow?2.8:socialActive?1.65:routineState==='rest'?3.8+(animal.phase%1)*2.8:routineState==='graze'?3.1+(animal.phase%1)*2.2:2.2+(animal.phase%1)*2.4);
   if(inspectWindow)animal.lastInspectAt=elapsed;
  }
- if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
+ if(alert&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&animal.state!=='alert'){animal.state='alert';animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7}
  let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
  // Individual routine signatures gently alter wandering patterns; bonded companions occasionally keep closer company.
  if(!animal.rare){const routine=animal.lifeRoutineBias||.5;tx+=Math.sin(elapsed*(.12+routine*.08)+animal.phase)*(.35+routine*.45);tz+=Math.cos(elapsed*(.1+routine*.07)+animal.phase)*(.3+(1-routine)*.4);if(animal.lifeRivalry>.32&&socialPeer&&socialPeer.state==='graze'&&animal.state==='graze'&&socialDistance<3){const away=Math.atan2(animal.group.position.z-socialPeer.group.position.z,animal.group.position.x-socialPeer.group.position.x);tx+=Math.cos(away)*animal.lifeRivalry*.65;tz+=Math.sin(away)*animal.lifeRivalry*.65}if(animal.lifeBond>.35&&animal.lifeCompanionIndex>=0){const companion=wildlifeActors.find(peer=>peer!==animal&&!peer.rare&&peer.speciesIndex===animal.lifeCompanionIndex);if(companion&&animal.state==='wander'&&companion.state!=='flee'){tx=THREE.MathUtils.lerp(tx,companion.group.position.x,.12*animal.lifeBond);tz=THREE.MathUtils.lerp(tz,companion.group.position.z,.12*animal.lifeBond)}}}
@@ -2013,7 +2082,7 @@ for(const animal of wildlifeActors){
  if(animal.followForageUntil>elapsed&&animal.state==='wander'&&elapsed>(animal.memoryThreatUntil||0)){tx=animal.followForageX+Math.sin(animal.phase)*1.2;tz=animal.followForageZ+Math.cos(animal.phase)*1.2}
  if(!animal.rare&&animal.migratingUntil>elapsed&&elapsed>(animal.memoryThreatUntil||0)&&animal.state!=='flee'&&animal.state!=='protect'){tx=animal.seasonalTargetX+Math.sin(animal.phase)*.7;tz=animal.seasonalTargetZ+Math.cos(animal.phase)*.7}
  if(animal.state==='pet-social'&&elapsed>=animal.petSocialUntil){animal.state='wander';animal.stateUntil=elapsed+3.5;animal.petSocialUntil=0}
- if(animal.state==='graze'&&elapsed>=animal.fleeUntil){const preference=animal.foragePreference||[.5,.5,.5,.5],forageIndex=findFaunaForageTarget(alienPlants,animal.group.position.x,animal.group.position.z,preference,animal.lastGrazedPlant,animal.forageAvoidUntil||0,elapsed),forage=forageIndex>=0?alienPlants[forageIndex]:null;if(forage){animal.grazingPlant=forageIndex;if(animal.hunger>.72)animal.state='graze';animal.sharedForageX=forage.group.position.x;animal.sharedForageZ=forage.group.position.z;if(elapsed-(animal.lastForageCallAt||-99)>18){animal.lastForageCallAt=elapsed;animal.callUntil=elapsed+1.15;animal.socialSignal='food';if(!planetData.cooperativeForagingObserved){planetData.cooperativeForagingObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'cooperative foraging','one animal signalled a productive food patch to nearby companions');reward('Cooperative wildlife behaviour documented',14,9);updateUI()}}const angle=animal.phase*.7;tx=forage.group.position.x+Math.cos(angle)*.9;tz=forage.group.position.z+Math.sin(angle)*.9;if(elapsed>=animal.habitatCheckAt){animal.habitatCheckAt=elapsed+14;animal.homeX=THREE.MathUtils.lerp(animal.homeX,forage.group.position.x,.16);animal.homeZ=THREE.MathUtils.lerp(animal.homeZ,forage.group.position.z,.16)}}else{animal.grazingPlant=-1;tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}}
+ if(animal.state==='graze'&&elapsed>=animal.fleeUntil){const preference=animal.foragePreference||[.5,.5,.5,.5],forageIndex=findFaunaForageTarget(alienPlants,animal.group.position.x,animal.group.position.z,preference,animal.lastGrazedPlant,animal.forageAvoidUntil||0,elapsed,animal.learnedForageIndex??-1,animal.culturalKnowledge||0),forage=forageIndex>=0?alienPlants[forageIndex]:null;if(forage){animal.grazingPlant=forageIndex;if(Number.isInteger(forage.species))animal.learnedForageIndex=forage.species;if(animal.hunger>.72)animal.state='graze';animal.sharedForageX=forage.group.position.x;animal.sharedForageZ=forage.group.position.z;if(elapsed-(animal.lastForageCallAt||-99)>18){animal.lastForageCallAt=elapsed;animal.callUntil=elapsed+1.15;animal.socialSignal='food';if(!planetData.cooperativeForagingObserved){planetData.cooperativeForagingObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'cooperative foraging','one animal signalled a productive food patch to nearby companions');reward('Cooperative wildlife behaviour documented',14,9);updateUI()}}const angle=animal.phase*.7;tx=forage.group.position.x+Math.cos(angle)*.9;tz=forage.group.position.z+Math.sin(angle)*.9;if(elapsed>=animal.habitatCheckAt){animal.habitatCheckAt=elapsed+14;animal.homeX=THREE.MathUtils.lerp(animal.homeX,forage.group.position.x,.16);animal.homeZ=THREE.MathUtils.lerp(animal.homeZ,forage.group.position.z,.16)}}else{animal.grazingPlant=-1;tx=animal.homeX+Math.sin(animal.phase)*.8;tz=animal.homeZ+Math.cos(animal.phase)*.8}}
  if(animal.state==='shelter'&&stormActive){let shelter=null,shelterScore=Infinity;for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z),cover=plant.leafSpread||1,score=pd+(1-cover)*5;if(pd<13&&score<shelterScore){shelter=plant;shelterScore=score}}if(shelter){const windAngle=Math.atan2(animal.group.position.x-shelter.group.position.x,animal.group.position.z-shelter.group.position.z);tx=shelter.group.position.x+Math.sin(windAngle)*.8;tz=shelter.group.position.z+Math.cos(windAngle)*.8;if(!planetData.shelterObserved){planetData.shelterObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'storm shelter','native fauna gathered beneath broad alien foliage during a dust squall');updateUI()}}else{tx=animal.homeX;tz=animal.homeZ}}
  if(animal.nutrientDropAt&&elapsed>=animal.nutrientDropAt&&animal.state!=='flee'){let enriched=null,enrichedDistance=Infinity;for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z);if(pd<3.2&&pd<enrichedDistance){enriched=plant;enrichedDistance=pd}}if(enriched){enriched.soilNutrient=THREE.MathUtils.clamp((enriched.soilNutrient??.28)+.035,0,1);animal.nutrientDropAt=0;if(!planetData.foodWebObserved){planetData.foodWebObserved=true;rememberCrew(awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0],'nutrient cycle','grazing animals returned nutrients to the soil, supporting nearby alien flora');updateUI()}}else animal.nutrientDropAt=elapsed+5}
  if(animal.state==='wade'&&elapsed>=animal.fleeUntil){const a=animal.shoreAngle||animal.phase;tx=oasisX+Math.cos(a)*3.15;tz=oasisZ+Math.sin(a)*3.15}
@@ -2028,13 +2097,14 @@ for(const animal of wildlifeActors){
  const gaitActivity=getFaunaGaitActivityMultiplier(animal.activityCycle,animal.state,elapsed<animal.fleeUntil||animal.state==='flee',planetDayCycle.night,planetDayCycle.twilight);
  animal.gaitBlend=THREE.MathUtils.damp(animal.gaitBlend||0,moving?gaitActivity:0,elapsed<animal.fleeUntil||animal.state==='flee'?8:4.2,dt);
  const groupAttending=animal.groupAlarmUntil>elapsed&&animal.state!=='flee';
- const wildlifeFacing=groupAttending?Math.atan2(animal.groupThreatX-animal.group.position.x,animal.groupThreatZ-animal.group.position.z):animal.state==='social'&&socialPeer?Math.atan2(socialPeer.group.position.x-animal.group.position.x,socialPeer.group.position.z-animal.group.position.z):animal.state==='pet-social'?Math.atan2(petGroup.position.x-animal.group.position.x,petGroup.position.z-animal.group.position.z):animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
+ const greetingCrew=animal.crewGreetingUntil>elapsed?awayTeam.find(member=>member.role===animal.crewGreetingRole):null;
+ const wildlifeFacing=groupAttending?Math.atan2(animal.groupThreatX-animal.group.position.x,animal.groupThreatZ-animal.group.position.z):greetingCrew?Math.atan2(greetingCrew.model.position.x-animal.group.position.x,greetingCrew.model.position.z-animal.group.position.z):animal.state==='social'&&socialPeer?Math.atan2(socialPeer.group.position.x-animal.group.position.x,socialPeer.group.position.z-animal.group.position.z):animal.state==='pet-social'?Math.atan2(petGroup.position.x-animal.group.position.x,petGroup.position.z-animal.group.position.z):animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
  animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,wildlifeFacing,animal.state==='inspect'?1.7:2,dt);
  animal.group.position.y=(animal.rare?1.2:animal.speciesIndex===4?.32:.035)+Math.sin(elapsed*(animal.rare?2.8:animal.speciesIndex===4?3.2:4)+animal.phase)*(animal.rare?.13:animal.speciesIndex===4?.065:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  const bodyScaleTarget=animal.rare?1.35:animal.bodyScaleY?(animal.state==='rest'?animal.bodyScaleY*.82:animal.bodyScaleY):animal.state==='rest'?.58:animal.speciesIndex===0?.82:animal.speciesIndex===1?.66:.72;animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,bodyScaleTarget,2.2,dt);if(!animal.rare){const moodLift=animal.mood==='curious'?.035:animal.mood==='bonded'?.018:animal.mood==='anxious'?-.025:0;animal.head.rotation.z=THREE.MathUtils.damp(animal.head.rotation.z,moodLift+Math.sin(elapsed*1.1+animal.phase)*.012,2.4,dt)}
- animal.head.rotation.x=(animal.resonanceLookUntil||0)>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.24+Math.sin(elapsed*2.2+animal.phase)*.035:courtshipActive?-.3+Math.sin(elapsed*6+animal.phase)*.16:animal.territoryDisplay?-.34+Math.sin(elapsed*5+animal.phase)*.09:animal.nestTendingUntil>elapsed?.28+Math.sin(elapsed*3.2+animal.phase)*.035:animal.callUntil>elapsed?-.28+Math.sin(elapsed*7+animal.phase)*.07:groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='wade'?.24+Math.sin(elapsed*2.1+animal.phase)*.045:animal.state==='shelter'?.18+Math.sin(elapsed*1.8+animal.phase)*.025:animal.state==='protect'?-.16+Math.sin(elapsed*4+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
- if(skyweaveActive&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter')animal.head.rotation.x=THREE.MathUtils.damp(animal.head.rotation.x,-.4+Math.sin(elapsed*1.6+animal.phase)*.045,2.1,dt);
- animal.head.rotation.y=THREE.MathUtils.damp(animal.head.rotation.y,(animal.communicationResponseUntil||0)>elapsed?Math.sin(elapsed*8+animal.phase)*.24:groupAttending?0:animal.state==='inspect'?0:animal.state==='social'?Math.sin(elapsed*4+animal.phase)*.09:animal.state==='protect'?0:Math.sin(elapsed*.72+(animal.scanPhase||animal.phase))*(animal.scanAmplitude||.08),3.2,dt);
+ animal.head.rotation.x=animal.crewGreetingUntil>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.22+Math.sin(elapsed*3.1+animal.phase)*.055:(animal.resonanceLookUntil||0)>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.24+Math.sin(elapsed*2.2+animal.phase)*.035:courtshipActive?-.3+Math.sin(elapsed*6+animal.phase)*.16:animal.territoryDisplay?-.34+Math.sin(elapsed*5+animal.phase)*.09:animal.nestTendingUntil>elapsed?.28+Math.sin(elapsed*3.2+animal.phase)*.035:animal.callUntil>elapsed?-.28+Math.sin(elapsed*7+animal.phase)*.07:groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='wade'?.24+Math.sin(elapsed*2.1+animal.phase)*.045:animal.state==='shelter'?.18+Math.sin(elapsed*1.8+animal.phase)*.025:animal.state==='protect'?-.16+Math.sin(elapsed*4+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ if(skyweaveActive&&(animal.crewGreetingUntil||0)<=elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter')animal.head.rotation.x=THREE.MathUtils.damp(animal.head.rotation.x,-.4+Math.sin(elapsed*1.6+animal.phase)*.045,2.1,dt);
+ animal.head.rotation.y=THREE.MathUtils.damp(animal.head.rotation.y,animal.crewGreetingUntil>elapsed?Math.sin(elapsed*3.8+animal.phase)*.16:(animal.communicationResponseUntil||0)>elapsed?Math.sin(elapsed*8+animal.phase)*.24:groupAttending?0:animal.state==='inspect'?0:animal.state==='social'?Math.sin(elapsed*4+animal.phase)*.09:animal.state==='protect'?0:Math.sin(elapsed*.72+(animal.scanPhase||animal.phase))*(animal.scanAmplitude||.08),3.2,dt);
  if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
  else{
  const gait=animal.gaitBlend||0,individual=(animal.boldness||.5)*.55+(animal.curiosity||.5)*.45;
@@ -2243,9 +2313,10 @@ if(currentArea==='PLANET SURFACE'){
     if(distance>4.8&&distance<observationDistance){observation=animal;observationDistance=distance}
    }
    if(observation){
-    member.bioObserveTarget=observation;member.bioObserveUntil=elapsed+3.8;
-    rememberCrew(member,'wildlife',observation.rare?'lumenwing':'native life');
-    member.bioObserveNext=elapsed+22+Math.random()*12;
+    member.bioObserveTarget=observation;const observationProfile=getCrewWildlifeObservationProfile(member.role,observation.speciesIndex);member.bioObserveUntil=elapsed+observationProfile.dwell;member.bioObserveCooldown=observationProfile.cooldown;
+    const faunaRecognition=recordCrewFaunaRecognition(planetData,observation,member.role,elapsed);if(faunaRecognition.greeting){observation.crewGreetingUntil=elapsed+2.8;observation.crewGreetingRole=member.role;observation.callUntil=elapsed+1.6;observation.socialSignal='crew-recognition';rememberCrew(member,'fauna recognition','a familiar native species greeted the away-team specialist');}
+    rememberCrew(member,'wildlife',observation.rare?'lumenwing':'species-'+observation.speciesIndex);
+    member.bioObserveNext=elapsed+observationProfile.cooldown;
     member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
     toast(member.name+' is observing native wildlife');
    }
@@ -2382,13 +2453,14 @@ if(currentArea==='PLANET SURFACE'){
   }
   if(member.bioObserveUntil>elapsed&&member.bioObserveTarget){
    member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(lookX,lookZ),4.2,dt);
-   const scanBeat=.5+.5*Math.sin(elapsed*3.2+member.phase);
-   if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.09,3.2,dt);
-   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.34-scanBeat*.08,3.4,dt);
-   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.48-scanBeat*.1,3.4,dt);
-   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,-.12,3,dt);
-   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,.12,3,dt);
-  }else if(member.bioObserveTarget){member.bioObserveTarget=null;member.bioObserveNext=elapsed+12+Math.random()*10;}
+   const scanProfile=getCrewWildlifeObservationProfile(member.role,member.bioObserveTarget.speciesIndex);
+   const scanBeat=.5+.5*Math.sin(elapsed*scanProfile.tempo+member.phase);
+   if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,scanProfile.head,3.2,dt);
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,scanProfile.left-scanBeat*.075,3.4,dt);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,scanProfile.right-scanBeat*.095,3.4,dt);
+   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,scanProfile.spread,3,dt);
+   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,-scanProfile.spread,3,dt);
+  }else if(member.bioObserveTarget){member.bioObserveTarget=null;member.bioObserveNext=elapsed+(member.bioObserveCooldown||18)+Math.random()*5;member.bioObserveCooldown=0;}
  }
  // Resolve the specialist references before either autonomous conversation check.
  const sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
