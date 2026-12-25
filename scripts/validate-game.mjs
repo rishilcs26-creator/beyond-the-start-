@@ -38,6 +38,12 @@ const visibilityListener = html.indexOf("document.addEventListener('visibilitych
 const visibilityClockRead = html.indexOf('clock.oldTime=performance.now()', visibilityListener);
 if (clockDeclaration < 0 || visibilityListener < 0 || visibilityClockRead < 0 || clockDeclaration > visibilityClockRead) fail('The animation clock must be initialized before visibility lifecycle callbacks can access it.');
 if (!html.includes('let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,lastWildlifeSave=0,renderPerfWindow=0,renderPerfFrames=0;')) fail('Frame lifecycle counters must be initialized before early graphics and visibility callbacks.');
+const nestEggAnimation=html.indexOf("for(let i=0;i<nestEggs.length;i++){nestEggs[i].material.emissiveIntensity=.12+");
+const animateFunction=html.indexOf('function animate(frameNow=performance.now())');
+const animationElapsed=html.indexOf('const elapsed=clock.elapsedTime;',animateFunction);
+const nestEggConstruction=html.indexOf('const nestEggs=[];');
+if(animateFunction<0||animationElapsed<animateFunction||nestEggAnimation<animationElapsed||html.indexOf('Math.sin(elapsed*1.7+i)',nestEggAnimation)<0) fail('Nest egg animation must run inside animate() after elapsed is initialized.');
+if(html.slice(nestEggConstruction,html.indexOf('familyNest.position.set',nestEggConstruction)).includes('Math.sin(elapsed')) fail('Nest construction must not read the animation-only elapsed variable.');
 
 
 
