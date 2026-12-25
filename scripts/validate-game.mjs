@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -169,6 +169,30 @@ else {
     console.log('Biome-native species distribution tests passed: 7 habitat cases.');
   } catch (error) {
     fail('Biome-native species distribution tests failed: ' + error.message);
+  }
+}
+
+
+const floraMapStart = html.indexOf('const nativeFloraBiomes=');
+const floraMapEnd = html.indexOf('function applyWorldBiome', floraMapStart);
+if (floraMapStart < 0 || floraMapEnd < 0) fail('Native flora biome distribution could not be isolated for tests.');
+else {
+  const floraSource = html.slice(floraMapStart, floraMapEnd) + ';globalThis.isFloraNativeToBiome = isFloraNativeToBiome;';
+  const floraSandbox = {};
+  try {
+    runInNewContext(floraSource, floraSandbox, { timeout: 1000 });
+    const native = floraSandbox.isFloraNativeToBiome;
+    assert.equal(native(0, 9), true);
+    assert.equal(native(1, 2), true);
+    assert.equal(native(1, 1), false);
+    assert.equal(native(2, 6), true);
+    assert.equal(native(2, 8), false);
+    assert.equal(native(3, 9), true);
+    assert.equal(native(3, 4), false);
+    checked++;
+    console.log('Biome-native flora distribution tests passed: 7 habitat cases.');
+  } catch (error) {
+    fail('Biome-native flora distribution tests failed: ' + error.message);
   }
 }
 
