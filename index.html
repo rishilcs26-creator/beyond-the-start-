@@ -545,7 +545,7 @@ function sanitizeFieldWaypoint(value){
  const worldIndex=normalizeWorldProfileIndex(value.worldIndex);
  if(worldIndex===null||typeof value.x!=='number'||!Number.isFinite(value.x)||Math.abs(value.x)>10000||typeof value.z!=='number'||!Number.isFinite(value.z)||Math.abs(value.z)>10000)return null;
  const id=typeof value.id==='string'&&/^[a-z0-9_-]{1,48}$/i.test(value.id)?value.id:null;
- const name=typeof value.name==='string'?value.name.replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,64):'';
+ const name=typeof value.name==='string'?value.name.split('').filter(character=>character.charCodeAt(0)>=32&&character.charCodeAt(0)!==127).join('').trim().slice(0,64):'';
  if(!id||!name)return null;
  return {id,name,x:Number(value.x.toFixed(2)),z:Number(value.z.toFixed(2)),worldIndex};
 }
