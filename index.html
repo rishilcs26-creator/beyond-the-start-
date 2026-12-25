@@ -501,7 +501,7 @@ function sanitizeCrewFaunaRecognition(savedRecords){
  const clean={};
  for(const [key,value] of Object.entries(savedRecords)){
   if(!/^[0-5]:(ENGINEER|XENOECOLOGIST)$/.test(key)||!value||typeof value!=='object'||Array.isArray(value))continue;
-  clean[key]={familiarity:THREE.MathUtils.clamp(Number(value.familiarity)||0,0,1),encounters:Math.max(0,Math.min(999,Math.floor(Number(value.encounters)||0))),lastEncounterAt:0,lastGreetingAt:-999};
+  clean[key]={familiarity:Math.max(0,Math.min(1,Number(value.familiarity)||0)),encounters:Math.max(0,Math.min(999,Math.floor(Number(value.encounters)||0))),lastEncounterAt:0,lastGreetingAt:-999};
  }
  return clean;
 }
