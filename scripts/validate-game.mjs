@@ -71,6 +71,7 @@ else {
     assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 24, x: 4, z: 3 }] } } } }), /planetary species encounter timeline is malformed/i);
     assert.equal(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 1, z: -2, homeX: 0, homeZ: 0 }] } }), '');
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
+    assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: NaN }] } } } }), /planetary wildlife habitat archive is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 13 valid/invalid cases.');
@@ -193,13 +194,15 @@ else {
     assert.deepEqual(JSON.parse(JSON.stringify(records)), [{ speciesIndex: 3, x: 3.25, z: 4.5, homeX: 1, homeZ: 2 }]);
     actors[0].group.position.x = 90; actors[0].group.position.z = 91; actors[0].homeX = 80; actors[0].homeZ = 81; actors[0].state = 'flee';
     const restored = habitatSandbox.restoreWildlifeHabitatRecords(actors, records, center);
+    const duplicateRestoreCount = habitatSandbox.restoreWildlifeHabitatRecords(actors, records.concat([{ speciesIndex: 3, x: 30, z: 30, homeX: 30, homeZ: 30 }]), center);
+    assert.equal(duplicateRestoreCount, 1);
     assert.equal(restored, 1);
     assert.equal(actors[0].group.position.x, 13.25); assert.equal(actors[0].group.position.z, 24.5);
     assert.equal(actors[0].homeX, 11); assert.equal(actors[0].homeZ, 22); assert.equal(actors[0].state, 'wander');
     assert.equal(actors[1].group.position.x, 5); assert.equal(actors[1].group.position.z, 6);
     assert.equal(actors[2].group.position.x, 0);
     checked++;
-    console.log('Per-world wildlife habitat persistence tests passed: visible capture, range restoration, transient-state reset and rare-species exclusion.');
+    console.log('Per-world wildlife habitat persistence tests passed: visible capture, unique-species restoration, transient-state reset and rare-species exclusion.');
   } catch (error) { fail('Wildlife habitat persistence tests failed: ' + error.message); }
 }
 
