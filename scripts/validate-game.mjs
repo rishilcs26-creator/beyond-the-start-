@@ -77,7 +77,7 @@ else {
     assert.equal(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 1, z: -2, homeX: 0, homeZ: 0 }] } }), '');
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
-    assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: null }] } } }), /planetary wildlife habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: null }] } } } }), /planetary wildlife habitat archive is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 14 valid/invalid cases.');
   } catch (error) {
