@@ -535,7 +535,8 @@ else {
     const otherWorld = layoutSandbox.buildPlanetFloraLayout(actors, 13, null);
     assert.deepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(repeat)));
     assert.notDeepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(otherWorld)));
-    assert.deepEqual(first[2], { x:-5, z:-23 });
+    assert.equal(first[2].x, -5);
+    assert.equal(first[2].z, -23);
     const saved = first.map(point=>({x:point.x,z:point.z}));
     assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, saved))), JSON.parse(JSON.stringify(saved)));
     const movedRare = saved.map((point,index)=>index===2?{x:30,z:30}:point);
