@@ -15,7 +15,7 @@ const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOver
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
   'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
-  'function landOnSelectedWorld','function updateUI','function animate',
+  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
 ];
@@ -295,6 +295,114 @@ else {
     checked++;
     console.log('Per-world wildlife habitat persistence tests passed: visible capture, unique-species restoration, transient-state reset and rare-species exclusion.');
   } catch (error) { fail('Wildlife habitat persistence tests failed: ' + error.message); }
+}
+
+const hiddenFloraGuards = [
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const d=Math.hypot(plant.group.position.x-petGroup.position.x",
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z),cover=",
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z);if(pd<3.2",
+  "for(let i=0;i<alienPlants.length;i++){const target=alienPlants[i];if(!target.group.visible)continue;const key='flora-'+i;if(petState.wonderMoments"
+];
+for (const guard of hiddenFloraGuards) if (!html.includes(guard)) fail('A flora interaction loop is missing its native-visibility guard: ' + guard.slice(0, 90));
+else checked++;
+
+
+const waypointStart = html.indexOf('function availableFieldWaypoints(){');
+const waypointEnd = html.indexOf('restoreSavedFieldWaypoint();', waypointStart);
+if (waypointStart < 0 || waypointEnd < 0) fail('Field waypoint discovery helper could not be isolated for tests.');
+else {
+  const waypointSource = html.slice(waypointStart, waypointEnd) + ';globalThis.availableFieldWaypoints = availableFieldWaypoints;';
+  const waypointSandbox = {
+    surfaceCenter: { x: 0, z: 0 },
+    shuttle: { position: { x: 1, z: 1 } },
+    oasisX: 80, oasisZ: 80,
+    resonanceSite: { position: { x: 70, z: 70 } },
+    planetData: {},
+    playerAvatar: { position: { x: 0, z: 0 } },
+    wildlifeActors: [
+      { seen: false, lifeName: 'Known Nearby Fauna', group: { visible: true, position: { x: 2, z: 2 } } },
+      { seen: true, lifeName: 'Hidden Fauna', group: { visible: false, position: { x: 3, z: 3 } } }
+    ],
+    alienPlants: [
+      { species: 1, group: { visible: true, position: { x: 4, z: 1 } } },
+      { species: 2, group: { visible: false, position: { x: 5, z: 1 } } },
+      { species: 3, group: { visible: true, position: { x: 22, z: 22 } } }
+    ],
+    floraSpeciesNames: ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom'],
+    escapeJournalText: value => value
+  };
+  try {
+    runInNewContext(waypointSource, waypointSandbox, { timeout: 1000 });
+    const ids = waypointSandbox.availableFieldWaypoints().map(place => place.id);
+    assert.ok(ids.includes('flora-0'));
+    assert.ok(!ids.includes('flora-1'));
+    assert.ok(!ids.includes('flora-2'));
+    assert.ok(ids.includes('wildlife-0'));
+    assert.ok(!ids.includes('wildlife-1'));
+    checked++;
+    console.log('Field Atlas waypoint tests passed: nearby native flora/fauna shown; hidden and distant life excluded.');
+  } catch (error) {
+    fail('Field Atlas waypoint tests failed: ' + error.message);
+  }
+}
+
+
+const callProfileStart = html.indexOf('const nativeFaunaCallProfiles=');
+const callProfileEnd = html.indexOf('function applyWorldBiome', callProfileStart);
+if (callProfileStart < 0 || callProfileEnd < 0) fail('Native fauna call profiles could not be isolated for tests.');
+else {
+  const callSource = html.slice(callProfileStart, callProfileEnd) + ';globalThis.getNativeFaunaCallProfile = getNativeFaunaCallProfile;';
+  const callSandbox = {};
+  try {
+    runInNewContext(callSource, callSandbox, { timeout: 1000 });
+    const getProfile = callSandbox.getNativeFaunaCallProfile;
+    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5);
+    for (const profile of [crystalback, prismwing, mirebell]) {
+      for (const type of ['alarm','family','forage','recognition','social']) assert.equal(profile[type].length, 2);
+      assert.ok(profile.spacing > 0 && profile.duration > 0);
+    }
+    assert.equal(crystalback.wave, 'triangle');
+    assert.ok(prismwing.recognition[0] > crystalback.recognition[0]);
+    assert.ok(prismwing.spacing < crystalback.spacing);
+    assert.ok(mirebell.duration > prismwing.duration);
+    assert.equal(getProfile(0), null);
+    checked++;
+    console.log('Native fauna call-profile tests passed: three species, five call contexts and distinct acoustic envelopes.');
+  } catch (error) {
+    fail('Native fauna call-profile tests failed: ' + error.message);
+  }
+}
+
+
+const unguardedFaunaPeers = [
+  'if(peer===animal||peer.rare||peer.groupId!==animal.groupId)continue;',
+  'if(peer===animal||peer.rare)continue;'
+];
+for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A hidden-fauna social loop is missing its visibility guard.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
+if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
+
+
+const performanceHelperStart = html.indexOf('function formatPerformanceReadout(');
+const performanceHelperEnd = html.indexOf('function updatePerformanceDiagnostics', performanceHelperStart);
+if (performanceHelperStart < 0 || performanceHelperEnd < 0) fail('Performance readout helper could not be isolated for tests.');
+else {
+  const performanceSandbox = {};
+  try {
+    const helper = html.slice(performanceHelperStart, performanceHelperEnd) + ';globalThis.formatPerformanceReadout=formatPerformanceReadout;';
+    runInNewContext(helper, performanceSandbox, { timeout: 1000 });
+    const output = performanceSandbox.formatPerformanceReadout({ fps: 59.6, frameMs: 16.72, scale: 1.1, calls: 42, triangles: 12000, geometries: 24, textures: 12 });
+    assert.ok(output.includes('60 FPS · 16.7 ms'));
+    assert.ok(output.includes('RENDER SCALE 1.10x'));
+    assert.ok(output.includes('42 DRAW CALLS'));
+    assert.ok(output.includes('12,000 TRIANGLES'));
+    assert.ok(output.includes('24 GEOMETRIES · 12 TEXTURES'));
+    const bounded = performanceSandbox.formatPerformanceReadout({ fps: -4, frameMs: -1, scale: 0, calls: -3, triangles: -9, geometries: -2, textures: -1 });
+    assert.ok(bounded.includes('0 FPS · 0.0 ms'));
+    assert.ok(bounded.includes('0 DRAW CALLS · 0 TRIANGLES'));
+    checked++;
+    console.log('Live performance diagnostics formatting tests passed: FPS/frame time, render scale, GPU counters and invalid-value bounds.');
+  } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
