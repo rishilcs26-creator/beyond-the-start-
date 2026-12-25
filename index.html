@@ -547,7 +547,7 @@ function sanitizePlanetWildlifeProfile(profile){
 // BUILD 184 • Canonical, bounded planet-profile indexing across save, restore and travel.
 // BUILD 185 • Validate travel destinations before any profile snapshot or runtime mutation.
 function normalizeWorldProfileIndex(value){
- const index=typeof value==='number'?value:(typeof value==='string'&&/^(0|[1-9]\\d*)$/.test(value)?Number(value):NaN);
+ const index=typeof value==='number'?value:(typeof value==='string'&&/^(0|[1-9]\d*)$/.test(value)?Number(value):NaN);
  return Number.isSafeInteger(index)&&index>=0&&index<50?index:null;
 }
 function sanitizeWorldProfiles(savedProfiles){
