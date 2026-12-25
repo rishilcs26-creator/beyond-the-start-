@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `wildlife/build-164-native-fauna-diversity`  
+Reviewed source baseline: `flora/build-165-native-plant-diversity`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -120,6 +120,18 @@ Adds three new fully procedural 3D fauna species using the existing native-fauna
 Each species has individual movement/ecology parameters and its own synthesized call profile. The new actor construction tests verify anatomy component counts and registration; biome tests verify positive and negative native-habitat membership; call tests verify distinct acoustic profiles.
 
 These are procedural geometry prototypes, not final sculpted production assets. Their visual polish, animation silhouette, audio timbre, habitat placement and mobile GPU cost still require browser and physical-device review.
+
+## 3D. Build 165 — expanded native flora diversity
+
+Expands the procedural planetary flora catalog from four to seven named species while retaining the existing eleven plant actors and pooled geometry/material approach:
+
+- **Sunveil Bloom:** warm gold foliage and a faceted luminous seed pod; native to temperate luminous, ancient forest and floating-island biomes.
+- **Emberroot:** rust/copper foliage and an upright seed pod; native to crystalline desert, volcanic highlands and red-rock badlands.
+- **Glacial Lantern:** cool blue-white foliage and a faceted lantern pod; native to oceanic, glacial, bioluminescent wetland and gas-giant-moon biomes.
+
+Each species has its own leaf material palette, pod silhouette, leaf count, sway/pulse/attention/spread profile and explicit native-biome affinity. Existing fauna forage-preference arrays are expanded to seven plant species so the food-web simulation can express species-specific tastes.
+
+Automated tests cover the seven-name catalog, unique pod geometry markers, material reuse, feeding preference shape and positive/negative biome-native distribution. This is a diversity expansion, not an increase in total plant actor count; final visual composition and plant density still need runtime review.
 ## 4. Controls and platform considerations
 
 The source describes:

@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -204,8 +204,14 @@ else {
     assert.equal(native(2, 8), false);
     assert.equal(native(3, 9), true);
     assert.equal(native(3, 4), false);
+    assert.equal(native(4, 3), true);
+    assert.equal(native(4, 2), false);
+    assert.equal(native(5, 5), true);
+    assert.equal(native(5, 1), false);
+    assert.equal(native(6, 6), true);
+    assert.equal(native(6, 2), false);
     checked++;
-    console.log('Biome-native flora distribution tests passed: 7 habitat cases.');
+    console.log('Biome-native flora distribution tests passed: 13 habitat cases.');
   } catch (error) {
     fail('Biome-native flora distribution tests failed: ' + error.message);
   }
@@ -452,6 +458,26 @@ else {
     checked++;
     console.log('Native fauna model-construction tests passed: Aether Stag, Cinderling and Vesper Moth anatomy and actor registration.');
   } catch (error) { fail('Native fauna model-construction tests failed: ' + error.message); }
+}
+
+const floraCatalogStart = html.indexOf("const floraSpeciesNames=");
+const floraCatalogEnd = html.indexOf("const plantStemMat", floraCatalogStart);
+if (floraCatalogStart < 0 || floraCatalogEnd < 0) fail('Native flora species catalog could not be isolated for tests.');
+else {
+  const catalogSource = html.slice(floraCatalogStart, floraCatalogEnd) + ';globalThis.floraSpeciesNames=floraSpeciesNames;';
+  const catalogSandbox = {};
+  try {
+    runInNewContext(catalogSource, catalogSandbox, { timeout: 1000 });
+    assert.deepEqual(Array.from(catalogSandbox.floraSpeciesNames), ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom','Sunveil Bloom','Emberroot','Glacial Lantern']);
+    assert.ok(html.includes('const species=i%7,leafCount=[3,4,5,4,4,5,3][species]'));
+    assert.ok(html.includes('species===4?new THREE.DodecahedronGeometry'));
+    assert.ok(html.includes('species===5?new THREE.ConeGeometry'));
+    assert.ok(html.includes('species===6?new THREE.OctahedronGeometry'));
+    assert.ok(html.includes('plantLeafMats[(species+j)%plantLeafMats.length]'));
+    assert.ok(html.includes('foragePreference:[[.92,.35,.55,.28,.82,.2,.65]'));
+    checked++;
+    console.log('Native flora catalog tests passed: seven named species with distinct seed-pod silhouettes.');
+  } catch (error) { fail('Native flora catalog tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
