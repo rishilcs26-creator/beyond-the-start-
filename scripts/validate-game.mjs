@@ -632,6 +632,39 @@ else{
 }
 if(!html.includes('getCrewWildlifeObservationProfile(member.role,member.bioObserveTarget.speciesIndex)'))fail('Live wildlife observation must use the species-aware specialist profile.');
 
+const faunaRecognitionStart=html.indexOf('function sanitizeCrewFaunaRecognition(');
+const faunaRecognitionEnd=html.indexOf('function crewOpinion(',faunaRecognitionStart);
+if(faunaRecognitionStart<0||faunaRecognitionEnd<0)fail('Crew-fauna recognition helper could not be isolated for tests.');
+else{
+ const source=html.slice(faunaRecognitionStart,faunaRecognitionEnd)+';globalThis.recordCrewFaunaRecognition=recordCrewFaunaRecognition;globalThis.sanitizeCrewFaunaRecognition=sanitizeCrewFaunaRecognition;';
+ const sandbox={};
+ try{
+  runInNewContext(source,sandbox,{timeout:1000});
+  const record=sandbox.recordCrewFaunaRecognition,state={},animal={speciesIndex:2};
+  const first=record(state,animal,'ENGINEER',10);
+  assert.equal(first.greeting,false,'A first encounter must not imply familiarity.');
+  record(state,animal,'ENGINEER',20);
+  const third=record(state,animal,'ENGINEER',30);
+  assert.equal(third.greeting,true,'Repeated safe observations should eventually produce a greeting.');
+  assert.ok(third.familiarity>=.225&&third.familiarity<=1);
+  assert.equal(record(state,animal,'XENOECOLOGIST',30).greeting,false,'Familiarity must be tracked independently for each specialist.');
+  assert.equal(record(state,animal,'ENGINEER',31).greeting,false,'Greeting cooldown must prevent repeated reactions.');
+  assert.equal(record(state,{speciesIndex:2},'ENGINEER',80).greeting,true,'Recognition must persist in the world record across animal object recreation.');
+  assert.equal(record(state,animal,'UNKNOWN',90).familiarity,0,'Unknown roles must not create recognition records.');
+  assert.equal(record(null,animal,'ENGINEER',90).greeting,false,'Missing world state must fail safely.');
+  const restored=sandbox.sanitizeCrewFaunaRecognition({'2:ENGINEER':{familiarity:.6,encounters:8,lastEncounterAt:900,lastGreetingAt:880},'bad:key':{familiarity:1},'3:XENOECOLOGIST':'invalid'});
+  assert.equal(restored['2:ENGINEER'].familiarity,.6,'Valid saved familiarity must survive migration.');
+  assert.equal(restored['2:ENGINEER'].encounters,8,'Valid encounter counts must survive migration.');
+  assert.equal(restored['2:ENGINEER'].lastEncounterAt,0,'Runtime timestamps must reset safely after reload.');
+  assert.equal(restored['2:ENGINEER'].lastGreetingAt,-999,'Greeting cooldown must not become stuck after reload.');
+  assert.equal(Object.keys(restored).length,1,'Malformed and unsupported saved records must be discarded.');
+  assert.equal(Object.keys(sandbox.sanitizeCrewFaunaRecognition([])).length,0,'Non-object saved data must fall back to an empty record set.');
+  checked++;
+  console.log('Crew-fauna recognition tests passed: repeat encounters, per-specialist memory, cooldown and safe fallback.');
+ }catch(error){fail('Crew-fauna recognition tests failed: '+(error.stack||error.message));}
+}
+if(!html.includes('animal.crewGreetingUntil>elapsed')||!html.includes('greetingCrew.model.position'))fail('Recognised fauna must visibly orient toward the familiar specialist.');
+
 const frameDiagnosticsStart = html.indexOf('function showAuroraRuntimeError(');
 const animateStart = html.indexOf('function animate(frameNow=');
 const animateEnd = html.indexOf('function getAuroraOrientationMode', animateStart);

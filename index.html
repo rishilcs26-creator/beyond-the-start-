@@ -495,6 +495,32 @@ function getCrewWildlifeObservationProfile(role,speciesIndex){
  const profiles=crewWildlifeObservationProfiles[index];
  return role==='ENGINEER'?profiles.engineer:profiles.xenobiologist;
 }
+// BUILD 178 • Persistent, species-specific recognition between the away team and native fauna.
+function sanitizeCrewFaunaRecognition(savedRecords){
+ if(!savedRecords||typeof savedRecords!=='object'||Array.isArray(savedRecords))return {};
+ const clean={};
+ for(const [key,value] of Object.entries(savedRecords)){
+  if(!/^[0-5]:(ENGINEER|XENOECOLOGIST)$/.test(key)||!value||typeof value!=='object'||Array.isArray(value))continue;
+  clean[key]={familiarity:Math.max(0,Math.min(1,Number(value.familiarity)||0)),encounters:Math.max(0,Math.min(999,Math.floor(Number(value.encounters)||0))),lastEncounterAt:0,lastGreetingAt:-999};
+ }
+ return clean;
+}
+function recordCrewFaunaRecognition(worldState,animal,role,elapsed){
+ if(!worldState||!animal||!['ENGINEER','XENOECOLOGIST'].includes(role))return {familiarity:0,greeting:false};
+ const species=Number.isInteger(animal.speciesIndex)&&animal.speciesIndex>=0?animal.speciesIndex:0;
+ const key=String(species)+':'+role;
+ const records=worldState.faunaCrewFamiliarity||(worldState.faunaCrewFamiliarity={});
+ let record=records[key];
+ if(!record||typeof record!=='object'||Array.isArray(record))record=records[key]={familiarity:0,encounters:0,lastEncounterAt:0,lastGreetingAt:-999};
+ if(elapsed-(record.lastEncounterAt||0)>8){
+  record.familiarity=Math.min(1,(Number(record.familiarity)||0)+.075);
+  record.encounters=Math.min(999,(Number(record.encounters)||0)+1);
+  record.lastEncounterAt=elapsed;
+ }
+ const greeting=record.familiarity>=.225&&elapsed-(record.lastGreetingAt||-999)>=42;
+ if(greeting)record.lastGreetingAt=elapsed;
+ return {familiarity:record.familiarity,greeting};
+}
 function crewOpinion(member,event){const m=member?.mind;if(!m)return '';if(event==='resonator')return m.identity.curiosityStyle==='analytical'?'measure the signal before we decide what it means':'listen to what the place is telling us';if(event==='wildlife')return m.identity.riskTolerance>.55?'observe from a safe distance and map its movement':'give it room and let it choose whether to return';if(event==='discovery')return m.identity.fieldPriority==='structures'?'understand how it is built':'understand what depends on it';return 'take our time and learn from the place';}
 function rememberCrew(member,event,detail=''){
  const mind=member?.mind;if(!mind)return;
@@ -1255,6 +1281,7 @@ const interactables=[{obj:supervisor,name:'Maintenance Supervisor',kind:'npc'}];
  planetData.worldProfiles=Object.fromEntries(Object.entries(validProfiles).filter(([key,value])=>Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<50&&value&&typeof value==='object'&&!Array.isArray(value)));
  const savedWorldIndex=Number(planetData.currentWorldIndex);if(Number.isInteger(savedWorldIndex)&&savedWorldIndex>=0&&savedWorldIndex<50)planetData.currentWorldIndex=savedWorldIndex;else delete planetData.currentWorldIndex;
  planetData.wildlifeMemories=Array.isArray(planetData.wildlifeMemories)?planetData.wildlifeMemories.slice(0,24):[];
+ planetData.faunaCrewFamiliarity=sanitizeCrewFaunaRecognition(planetData.faunaCrewFamiliarity);
  planetData.floraRecords=Array.isArray(planetData.floraRecords)?planetData.floraRecords.slice(0,32):[];
  planetData.seedlingRecords=Array.isArray(planetData.seedlingRecords)?planetData.seedlingRecords.slice(0,8):[];
  if(planetData.dayCycle&&typeof planetData.dayCycle==='object')planetData.dayCycle={phase:THREE.MathUtils.clamp(Number(planetData.dayCycle.phase)||0,0,.9999),cycles:Math.max(0,Math.min(9999,Number(planetData.dayCycle.cycles)||0))};
@@ -2043,13 +2070,14 @@ for(const animal of wildlifeActors){
  const gaitActivity=getFaunaGaitActivityMultiplier(animal.activityCycle,animal.state,elapsed<animal.fleeUntil||animal.state==='flee',planetDayCycle.night,planetDayCycle.twilight);
  animal.gaitBlend=THREE.MathUtils.damp(animal.gaitBlend||0,moving?gaitActivity:0,elapsed<animal.fleeUntil||animal.state==='flee'?8:4.2,dt);
  const groupAttending=animal.groupAlarmUntil>elapsed&&animal.state!=='flee';
- const wildlifeFacing=groupAttending?Math.atan2(animal.groupThreatX-animal.group.position.x,animal.groupThreatZ-animal.group.position.z):animal.state==='social'&&socialPeer?Math.atan2(socialPeer.group.position.x-animal.group.position.x,socialPeer.group.position.z-animal.group.position.z):animal.state==='pet-social'?Math.atan2(petGroup.position.x-animal.group.position.x,petGroup.position.z-animal.group.position.z):animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
+ const greetingCrew=animal.crewGreetingUntil>elapsed?awayTeam.find(member=>member.role===animal.crewGreetingRole):null;
+ const wildlifeFacing=groupAttending?Math.atan2(animal.groupThreatX-animal.group.position.x,animal.groupThreatZ-animal.group.position.z):greetingCrew?Math.atan2(greetingCrew.model.position.x-animal.group.position.x,greetingCrew.model.position.z-animal.group.position.z):animal.state==='social'&&socialPeer?Math.atan2(socialPeer.group.position.x-animal.group.position.x,socialPeer.group.position.z-animal.group.position.z):animal.state==='pet-social'?Math.atan2(petGroup.position.x-animal.group.position.x,petGroup.position.z-animal.group.position.z):animal.state==='inspect'?Math.atan2(-dx,-dz):Math.atan2(dx,dz);
  animal.group.rotation.y=THREE.MathUtils.damp(animal.group.rotation.y,wildlifeFacing,animal.state==='inspect'?1.7:2,dt);
  animal.group.position.y=(animal.rare?1.2:animal.speciesIndex===4?.32:.035)+Math.sin(elapsed*(animal.rare?2.8:animal.speciesIndex===4?3.2:4)+animal.phase)*(animal.rare?.13:animal.speciesIndex===4?.065:.035)+(alert&&!animal.rare?.025*Math.sin(elapsed*8+animal.phase):0);
  const bodyScaleTarget=animal.rare?1.35:animal.bodyScaleY?(animal.state==='rest'?animal.bodyScaleY*.82:animal.bodyScaleY):animal.state==='rest'?.58:animal.speciesIndex===0?.82:animal.speciesIndex===1?.66:.72;animal.body.scale.y=THREE.MathUtils.damp(animal.body.scale.y,bodyScaleTarget,2.2,dt);if(!animal.rare){const moodLift=animal.mood==='curious'?.035:animal.mood==='bonded'?.018:animal.mood==='anxious'?-.025:0;animal.head.rotation.z=THREE.MathUtils.damp(animal.head.rotation.z,moodLift+Math.sin(elapsed*1.1+animal.phase)*.012,2.4,dt)}
- animal.head.rotation.x=(animal.resonanceLookUntil||0)>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.24+Math.sin(elapsed*2.2+animal.phase)*.035:courtshipActive?-.3+Math.sin(elapsed*6+animal.phase)*.16:animal.territoryDisplay?-.34+Math.sin(elapsed*5+animal.phase)*.09:animal.nestTendingUntil>elapsed?.28+Math.sin(elapsed*3.2+animal.phase)*.035:animal.callUntil>elapsed?-.28+Math.sin(elapsed*7+animal.phase)*.07:groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='wade'?.24+Math.sin(elapsed*2.1+animal.phase)*.045:animal.state==='shelter'?.18+Math.sin(elapsed*1.8+animal.phase)*.025:animal.state==='protect'?-.16+Math.sin(elapsed*4+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
- if(skyweaveActive&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter')animal.head.rotation.x=THREE.MathUtils.damp(animal.head.rotation.x,-.4+Math.sin(elapsed*1.6+animal.phase)*.045,2.1,dt);
- animal.head.rotation.y=THREE.MathUtils.damp(animal.head.rotation.y,(animal.communicationResponseUntil||0)>elapsed?Math.sin(elapsed*8+animal.phase)*.24:groupAttending?0:animal.state==='inspect'?0:animal.state==='social'?Math.sin(elapsed*4+animal.phase)*.09:animal.state==='protect'?0:Math.sin(elapsed*.72+(animal.scanPhase||animal.phase))*(animal.scanAmplitude||.08),3.2,dt);
+ animal.head.rotation.x=animal.crewGreetingUntil>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.22+Math.sin(elapsed*3.1+animal.phase)*.055:(animal.resonanceLookUntil||0)>elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'?-.24+Math.sin(elapsed*2.2+animal.phase)*.035:courtshipActive?-.3+Math.sin(elapsed*6+animal.phase)*.16:animal.territoryDisplay?-.34+Math.sin(elapsed*5+animal.phase)*.09:animal.nestTendingUntil>elapsed?.28+Math.sin(elapsed*3.2+animal.phase)*.035:animal.callUntil>elapsed?-.28+Math.sin(elapsed*7+animal.phase)*.07:groupAttending?-.14+Math.sin(elapsed*2.4+animal.phase)*.025:animal.state==='social'?-.24+Math.sin(elapsed*5+animal.phase)*.11:animal.state==='drink'?.42+Math.sin(elapsed*2.6+animal.phase)*.035:animal.state==='wade'?.24+Math.sin(elapsed*2.1+animal.phase)*.045:animal.state==='shelter'?.18+Math.sin(elapsed*1.8+animal.phase)*.025:animal.state==='protect'?-.16+Math.sin(elapsed*4+animal.phase)*.035:animal.state==='graze'?.32+Math.sin(elapsed*3+animal.phase)*.04:animal.state==='inspect'?-.2+Math.sin(elapsed*2.8+animal.phase)*.045:alert?-.12+Math.sin(elapsed*2.1+animal.phase)*.035:Math.sin(elapsed*2.1+animal.phase)*.045;
+ if(skyweaveActive&&animal.crewGreetingUntil<=elapsed&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter')animal.head.rotation.x=THREE.MathUtils.damp(animal.head.rotation.x,-.4+Math.sin(elapsed*1.6+animal.phase)*.045,2.1,dt);
+ animal.head.rotation.y=THREE.MathUtils.damp(animal.head.rotation.y,animal.crewGreetingUntil>elapsed?Math.sin(elapsed*3.8+animal.phase)*.16:(animal.communicationResponseUntil||0)>elapsed?Math.sin(elapsed*8+animal.phase)*.24:groupAttending?0:animal.state==='inspect'?0:animal.state==='social'?Math.sin(elapsed*4+animal.phase)*.09:animal.state==='protect'?0:Math.sin(elapsed*.72+(animal.scanPhase||animal.phase))*(animal.scanAmplitude||.08),3.2,dt);
  if(animal.rare){animal.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-.22:.22)+Math.sin(elapsed*7+animal.phase+i)*.28})}
  else{
  const gait=animal.gaitBlend||0,individual=(animal.boldness||.5)*.55+(animal.curiosity||.5)*.45;
@@ -2259,6 +2287,7 @@ if(currentArea==='PLANET SURFACE'){
    }
    if(observation){
     member.bioObserveTarget=observation;const observationProfile=getCrewWildlifeObservationProfile(member.role,observation.speciesIndex);member.bioObserveUntil=elapsed+observationProfile.dwell;member.bioObserveCooldown=observationProfile.cooldown;
+    const faunaRecognition=recordCrewFaunaRecognition(planetData,observation,member.role,elapsed);if(faunaRecognition.greeting){observation.crewGreetingUntil=elapsed+2.8;observation.crewGreetingRole=member.role;observation.callUntil=elapsed+1.6;observation.socialSignal='crew-recognition';rememberCrew(member,'fauna recognition','a familiar native species greeted the away-team specialist');}
     rememberCrew(member,'wildlife',observation.rare?'lumenwing':'species-'+observation.speciesIndex);
     member.bioObserveNext=elapsed+observationProfile.cooldown;
     member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
