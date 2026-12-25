@@ -345,7 +345,7 @@ if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')
 
 
 const nocturnalTargetStart = html.indexOf('function findVisibleNocturnalPollinationTarget(');
-const nocturnalTargetEnd = html.indexOf('const nightMothBodyGeo', nocturnalTargetStart);
+const nocturnalTargetEnd = html.indexOf('const nightMoths=[]', nocturnalTargetStart);
 if (nocturnalTargetStart < 0 || nocturnalTargetEnd < 0) fail('Nocturnal pollinator target helper could not be isolated for tests.');
 else {
   const targetSource = html.slice(nocturnalTargetStart, nocturnalTargetEnd) + ';globalThis.findVisibleNocturnalPollinationTarget=findVisibleNocturnalPollinationTarget;';
