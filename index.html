@@ -344,6 +344,23 @@ function startCaptainMoment(member){
  const spaceDetail=(spaceMemory?.detail||'').toLowerCase(),spaceKind=spaceDetail.includes('comet')?'comet':spaceDetail.includes('resonant')?'resonance':spaceDetail.includes('dust veil')?'nebula':'unknown';
  const alreadyReflected=spaceMemory&&(m.memories||[]).some(memory=>memory.event==='deep-space-reflection'&&memory.detail===spaceMemory.detail);
  const spaceReflection=!!spaceMemory&&!alreadyReflected;
+ const floraMemory=[...(m.memories||[])].reverse().find(memory=>memory.event==='flora encounter');
+ const floraAlreadyReflected=floraMemory&&(m.memories||[]).some(memory=>memory.event==='flora-reflection'&&memory.detail===floraMemory.detail);
+ const floraReflection=!!floraMemory&&!floraAlreadyReflected;
+ const floraDetail=(floraMemory?.detail||'').toLowerCase(),floraKind=floraDetail.includes('lumen fern')?'fern':floraDetail.includes('crystal spire')?'crystal':floraDetail.includes('mireleaf')?'mireleaf':floraDetail.includes('skyseed')?'skyseed':'flora';
+ const floraLines=member.role==='ENGINEER'?{
+  fern:'Tavi says the Lumen Fern brightens where the ground stays damp. I would not have guessed a plant could read the soil that well.',
+  crystal:'Those Crystal Spires look like they are growing their own little antennae. I wonder what minerals are feeding them.',
+  mireleaf:'The Mireleaf seems to hold the wet ground together. There is a lot of quiet engineering in a living shoreline.',
+  skyseed:'Those Skyseed pods are clever. A little wind, and the next generation gets a whole new place to grow.',
+  flora:'I am starting to appreciate how much engineering nature manages without a single moving part we can name.'
+ }:{
+  fern:'The Lumen Fern gathers the light softly. I wonder how its glow changes through the long night.',
+  crystal:'The Crystal Spire is drawing minerals into those delicate structures. It is beautiful to watch a landscape build itself.',
+  mireleaf:'The Mireleaf is part of the wetland’s quiet balance. Its roots make room for so many other lives.',
+  skyseed:'The Skyseed carries its future on the wind. It makes the whole atmosphere feel like part of the forest.',
+  flora:'Every plant seems to have its own way of belonging here. I am glad we took the time to notice.'
+ };
  const spaceLines=member.role==='ENGINEER'?{
   comet:'That comet’s path was beautiful. I keep wondering how long it has been travelling between stars.',
   resonance:'I keep thinking about that immense ringed structure. I would love to understand how it holds its shape out there.',
@@ -364,10 +381,11 @@ function startCaptainMoment(member){
   'I hope we keep making time to listen to this world, not only catalogue it.',
   'I wanted to share this quiet moment with you. The planet feels different when we slow down.'
  ];
- const lines=spaceReflection?[spaceLines[spaceKind]]:ordinaryLines;
- const kind=spaceReflection||m.memories.some(x=>x.event==='discovery'||x.event==='resonator')?'discovery':'welcome';
- rememberCaptainMoment(member,kind,spaceReflection?'reflected on a deep-space sighting':'shared field moment');
- if(spaceReflection)rememberCrew(member,'deep-space-reflection',spaceMemory.detail);
+ const contextualReflection=spaceReflection||floraReflection;
+ const lines=spaceReflection?[spaceLines[spaceKind]]:floraReflection?[floraLines[floraKind]]:ordinaryLines;
+ const kind=contextualReflection||m.memories.some(x=>x.event==='discovery'||x.event==='resonator')?'discovery':'welcome';
+ rememberCaptainMoment(member,kind,spaceReflection?'reflected on a deep-space sighting':floraReflection?'reflected on a native flora encounter':'shared field moment');
+ if(spaceReflection)rememberCrew(member,'deep-space-reflection',spaceMemory.detail);else if(floraReflection)rememberCrew(member,'flora-reflection',floraMemory.detail);
  const line=lines[Math.min(lines.length-1,Math.floor(Math.random()*lines.length))];
  if(member.actor)member.actor.talking=true;toast(member.name+': “'+line+'”');
  const utterance=new SpeechSynthesisUtterance(line),profile=dialogueVoiceProfiles[member.role==='ENGINEER'?'sol':'tavi'];
