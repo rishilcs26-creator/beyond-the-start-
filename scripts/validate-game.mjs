@@ -377,7 +377,7 @@ else {
     assert.ok(aetherStag.duration > vesperMoth.duration);
     assert.equal(getProfile(0), null);
     checked++;
-    console.log('Native fauna call-profile tests passed: three species, five call contexts and distinct acoustic envelopes.');
+    console.log('Native fauna call-profile tests passed: six species, five call contexts and distinct acoustic envelopes.');
   } catch (error) {
     fail('Native fauna call-profile tests failed: ' + error.message);
   }
