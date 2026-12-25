@@ -269,7 +269,7 @@ else checked++;
 
 
 const waypointStart = html.indexOf('function availableFieldWaypoints(){');
-const waypointEnd = html.indexOf('function refreshFieldWaypointChoices', waypointStart);
+const waypointEnd = html.indexOf('restoreSavedFieldWaypoint();', waypointStart);
 if (waypointStart < 0 || waypointEnd < 0) fail('Field waypoint discovery helper could not be isolated for tests.');
 else {
   const waypointSource = html.slice(waypointStart, waypointEnd) + ';globalThis.availableFieldWaypoints = availableFieldWaypoints;';
