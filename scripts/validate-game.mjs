@@ -538,6 +538,8 @@ else {
     assert.deepEqual(first[2], { x:-5, z:-23 });
     const saved = first.map(point=>({x:point.x,z:point.z}));
     assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, saved))), JSON.parse(JSON.stringify(saved)));
+    const movedRare = saved.map((point,index)=>index===2?{x:30,z:30}:point);
+    assert.deepEqual(layoutSandbox.buildPlanetFloraLayout(actors, 4, movedRare)[2], { x:-5, z:-23 });
     assert.ok(first.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.z)&&Math.abs(point.x)<=100&&Math.abs(point.z)<=100));
     checked++;
     console.log('Planet-specific flora layout tests passed: deterministic per-world scatter, distinct worlds, rare anchor and saved-layout restoration.');
