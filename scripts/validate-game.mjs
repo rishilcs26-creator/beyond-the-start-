@@ -367,6 +367,9 @@ else {
     plants[3].group.visible = false;
     assert.equal(findTarget(plants, 0), -1, 'No visible native flora must return a safe no-target result.');
     assert.equal(findTarget([], 0), -1, 'An empty flora population must be safe.');
+    assert.equal(findTarget(plants, NaN), 0, 'Non-finite search offsets must safely fall back to the first slot.');
+    assert.equal(findTarget(plants, Infinity), 0, 'Infinite search offsets must safely fall back to the first slot.');
+    assert.equal(findTarget(plants, -1), 3, 'Negative offsets must wrap deterministically.');
     checked++;
     console.log('Nocturnal pollinator tests passed: hidden-target rejection, deterministic reselection, biome visibility changes and empty-habitat safety.');
   } catch (error) {
