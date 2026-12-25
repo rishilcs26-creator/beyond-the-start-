@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `integration/build-163-native-ecosystem-stack`  
+Reviewed source baseline: `wildlife/build-164-native-fauna-diversity`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -108,6 +108,18 @@ These are source-integrated features. Visual waypoint usability, actual sound mi
 - The earlier PR stack (#173, #176, #180, #182) contains overlapping versions of these features. Review their state before merging or closing them; do not merge duplicate feature branches blindly.
 - PR #169 was closed unmerged after its base branch changed. Its useful changes are present in the earlier development branch, but the integration branch is being rebuilt on the newer rebased source line.
 - The integration branch must pass its own GitHub Actions run before its pull request is merged. `main` remains the stable release branch.
+
+## 3C. Build 164 — expanded native fauna diversity
+
+Adds three new fully procedural 3D fauna species using the existing native-fauna actor and ecology simulation:
+
+- **Aether Stag:** a taller, gentle canopy-edge grazer with branching luminous antlers and four animated legs. Native to temperate luminous, ancient forest and floating-island biomes.
+- **Cinderling:** a compact, cautious volcanic burrow grazer with a faceted body, glowing dorsal spines and four animated legs. Native to crystalline desert, volcanic highlands and red-rock badlands.
+- **Vesper Moth:** a hovering nocturnal luminous pollinator with translucent animated wings and fine antennae. Native to oceanic, glacial, bioluminescent wetland and gas-giant-moon biomes.
+
+Each species has individual movement/ecology parameters and its own synthesized call profile. The new actor construction tests verify anatomy component counts and registration; biome tests verify positive and negative native-habitat membership; call tests verify distinct acoustic profiles.
+
+These are procedural geometry prototypes, not final sculpted production assets. Their visual polish, animation silhouette, audio timbre, habitat placement and mobile GPU cost still require browser and physical-device review.
 ## 4. Controls and platform considerations
 
 The source describes:
