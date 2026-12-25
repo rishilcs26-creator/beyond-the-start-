@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `flora/build-166-resonance-orchid-discovery`  
+Reviewed source baseline: `flora/build-167-planet-specific-flora-layout`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -140,6 +140,14 @@ Adds one rare Resonance Orchid near the ancient resonator. It is hidden until th
 The bloom is an optional environmental surprise, not a quest objective. When the player or away team encounters it, the species is recorded in the flora journal, the rare-flora discovery flag is persisted, and a short discovery cue plays. Returning to a world restores the bloom only when its resonator signal and native-biome conditions are satisfied.
 
 Validation covers the rare-flora reveal helper, biome gating, ordinary-flora visibility, portable-save boolean validation and species catalog. The actual reveal sequence, audio mix and visual effect still require browser/device review.
+
+## 3F. Build 167 — deterministic planet-specific flora habitats
+
+Each world now receives a deterministic native-flora layout derived from its world index. Common plant clusters vary in position and spacing between destinations, while the rare Resonance Orchid remains anchored beside the ancient resonator. Layout generation uses a bounded seeded sequence rather than per-frame randomness.
+
+Flora position offsets are saved relative to the planetary surface origin alongside vitality, moisture, soil nutrients and pollination state. Returning to a world restores its saved arrangement; legacy saves without position fields receive a deterministic layout and retain their existing plant condition records.
+
+Portable-save validation now supports all eight flora species in root and world-profile encounter journals, validates bounded flora position records, and preserves older records without position fields. Tests cover same-world determinism, cross-world variation, saved-layout restoration, rare-plant anchors, eight-species journals and malformed coordinates.
 ## 4. Controls and platform considerations
 
 The source describes:
