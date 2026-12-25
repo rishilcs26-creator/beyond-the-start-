@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -342,5 +342,40 @@ const unguardedFaunaPeers = [
 for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A hidden-fauna social loop is missing its visibility guard.');
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
+
+
+const nocturnalTargetStart = html.indexOf('function findVisibleNocturnalPollinationTarget(');
+const nocturnalTargetEnd = html.indexOf('const nightMoths=[]', nocturnalTargetStart);
+if (nocturnalTargetStart < 0 || nocturnalTargetEnd < 0) fail('Nocturnal pollinator target helper could not be isolated for tests.');
+else {
+  const targetSource = html.slice(nocturnalTargetStart, nocturnalTargetEnd) + ';globalThis.findVisibleNocturnalPollinationTarget=findVisibleNocturnalPollinationTarget;';
+  const targetSandbox = {};
+  try {
+    runInNewContext(targetSource, targetSandbox, { timeout: 1000 });
+    const findTarget = targetSandbox.findVisibleNocturnalPollinationTarget;
+    const plants = [
+      { group: { visible: false } },
+      { group: { visible: true } },
+      { group: { visible: false } },
+      { group: { visible: true } }
+    ];
+    assert.equal(findTarget(plants, 0), 1, 'A hidden initial target must be skipped.');
+    assert.equal(findTarget(plants, 2), 3, 'Search must continue from the requested offset.');
+    assert.equal(findTarget(plants, 3), 3, 'A visible target at the start index should be retained.');
+    plants[1].group.visible = false;
+    assert.equal(findTarget(plants, 0), 3, 'A biome change must redirect to the remaining visible flora.');
+    plants[3].group.visible = false;
+    assert.equal(findTarget(plants, 0), -1, 'No visible native flora must return a safe no-target result.');
+    assert.equal(findTarget([], 0), -1, 'An empty flora population must be safe.');
+    plants[1].group.visible = true;
+    assert.equal(findTarget(plants, NaN), 1, 'Non-finite search offsets must safely fall back to the first visible slot.');
+    assert.equal(findTarget(plants, Infinity), 1, 'Infinite search offsets must safely fall back to the first visible slot.');
+    assert.equal(findTarget(plants, -1), 1, 'Negative offsets must wrap deterministically to a visible slot.');
+    checked++;
+    console.log('Nocturnal pollinator tests passed: hidden-target rejection, deterministic reselection, biome visibility changes and empty-habitat safety.');
+  } catch (error) {
+    fail('Nocturnal pollinator tests failed: ' + (error.stack || error.message));
+  }
+}
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
