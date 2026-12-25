@@ -21,6 +21,8 @@ const requiredFeatures = [
 ];
 for (const feature of requiredFeatures) if (!html.includes(feature)) fail('Required game system marker is missing: ' + feature);
 
+let checked = 0, modules = 0;
+
 const orientationStart = html.indexOf('function getAuroraOrientationMode(');
 const orientationEnd = html.indexOf('function syncAuroraOrientation(', orientationStart);
 if (orientationStart < 0 || orientationEnd < 0) fail('Mobile orientation helper could not be isolated for tests.');
@@ -48,7 +50,6 @@ else {
 
 const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 if (!tags.length) fail('No inline script blocks were found.');
-let checked = 0, modules = 0;
 for (let index = 0; index < tags.length; index++) {
   const attrs = tags[index][1], source = tags[index][2];
   const type = (attrs.match(/\btype=["']([^"']+)["']/i) || [,''])[1].toLowerCase();
