@@ -21,6 +21,15 @@ const requiredFeatures = [
 ];
 for (const feature of requiredFeatures) if (!html.includes(feature)) fail('Required game system marker is missing: ' + feature);
 
+
+const petStateDeclarationIndex = html.indexOf('const petState={');
+const planetDataDeclarationIndex = html.indexOf('let planetData={');
+if (planetDataDeclarationIndex < 0 || petStateDeclarationIndex < 0 || planetDataDeclarationIndex > petStateDeclarationIndex) fail('planetData must be initialized before companion state reads it.');
+if (!html.includes("status.textContent='STARTUP ERROR'") || !html.includes("document.body.dataset.startupState='error'")) fail('Startup failures must be reflected in the expedition status HUD.');
+if (!html.includes('viewport-fit=cover') || !html.includes('#bootError{inset:auto 50%')) fail('Compact landscape safe-area and startup-error layout rules are missing.');
+if (!html.includes('#areaLabel{top:42px') || !html.includes('#settingsButton{position:fixed;top:auto')) fail('Compact landscape header/settings layout safeguards are missing.');
+if (!html.includes('transform:translate(-50%,50%);width:min(520px')) fail('Compact landscape error banner must remain horizontally centered away from touch controls.');
+
 let checked = 0, modules = 0;
 
 const orientationStart = html.indexOf('function getAuroraOrientationMode(');
