@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -69,6 +69,11 @@ else {
     assert.equal(validate({ planetData: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 9, x: 4.2, z: -3.1 }] } }), '');
     assert.match(validate({ planetData: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: 'not-a-date', localDay: 2, localHour: 9, x: 4, z: 3 }] } }), /species encounter timeline is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 24, x: 4, z: 3 }] } } } }), /planetary species encounter timeline is malformed/i);
+    assert.equal(validate({ planetData: { floraEncountered: [0, 3], floraEncounterRecords: [{ speciesIndex: 3, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 1.2, z: -2.4 }] } }), '');
+    assert.match(validate({ planetData: { floraEncountered: [1, 1] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncountered: [4] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 0, firstSeenAt: 'bad-date', localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } } }), /planetary flora encounter timeline is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
   } catch (error) {
