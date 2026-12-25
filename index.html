@@ -1626,6 +1626,13 @@ function getFaunaApproachRadius(temperament,trust=0,curiosity=.5){
  const base=temperament==='cautious'?4.25:temperament==='gentle'?3.45:temperament==='curious'?2.7:3.2;
  return base-familiar*.9+interest*.35;
 }
+// BUILD 181 • Learned call vocabulary improves signal reach and response confidence.
+function getFaunaLearnedSignalProfile(learnedSignals=0,culturalKnowledge=0,learnedAlarmResponse=0){
+ const vocabulary=Math.max(0,Math.min(5,Number(learnedSignals)||0));
+ const culture=Math.max(0,Math.min(1,Number(culturalKnowledge)||0));
+ const alarmSkill=Math.max(0,Math.min(1,Number(learnedAlarmResponse)||0));
+ return {reach:Math.min(4,vocabulary*.48+culture*1.15),response:Math.min(.9,vocabulary*.075+culture*.22+alarmSkill*.24)};
+}
 function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(document.visibilityState==='hidden'||webglContextLost)return;if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);if(mobileGPU){renderPerfWindow+=dt;renderPerfFrames++;if(renderPerfWindow>=4){const measuredFps=renderPerfFrames/renderPerfWindow;let nextScale=adaptiveRenderScale;if(measuredFps<54)nextScale=Math.max(.72,adaptiveRenderScale-.06);else if(measuredFps>59)nextScale=Math.min(1,adaptiveRenderScale+.025);if(nextScale!==adaptiveRenderScale){adaptiveRenderScale=nextScale;renderer.setPixelRatio(renderScale())}renderPerfWindow=0;renderPerfFrames=0}}const elapsed=clock.elapsedTime;try{for(let i=0;i<nestEggs.length;i++){nestEggs[i].material.emissiveIntensity=.12+(planetData.nestProgress||0)*.32+Math.sin(elapsed*1.7+i)*.035;nestEggs[i].scale.y=1.18+(planetData.nestProgress||0)*.08;}if(elapsed-lastWildlifeSave>45){const growthElapsed=elapsed-lastWildlifeSave;lastWildlifeSave=elapsed;planetData.juvenileGrowth=THREE.MathUtils.clamp((Number(planetData.juvenileGrowth)||0)+growthElapsed/5400,0,1);updateUI()}if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const planetWind=currentArea==='PLANET SURFACE';
@@ -1984,14 +1991,16 @@ for(const animal of wildlifeActors){
     const now=worldAudio.currentTime,dest=ambientGain||worldAudio.destination;
     notes.forEach((hz,index)=>{const osc=worldAudio.createOscillator(),gain=worldAudio.createGain(),start=now+index*spacing;osc.type=waveform;osc.frequency.setValueAtTime(hz*(callProfile?1:1+(animal.speciesIndex||0)*.075),start);gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.018,start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(dest);osc.start(start);osc.stop(start+duration+.02)});
    }
-   const radius=communicationType==='alarm'?18:communicationType==='family'?11:13;
+   const learnedSignalProfile=getFaunaLearnedSignalProfile(animal.learnedSignals,animal.culturalKnowledge,animal.learnedAlarmResponse);
+   const radius=(communicationType==='alarm'?18:communicationType==='family'?11:13)+(communicationType==='alarm'?learnedSignalProfile.reach:learnedSignalProfile.reach*.45);
    for(const peer of wildlifeActors){
     if(peer===animal||peer.rare||!peer.group.visible)continue;
     const separation=Math.hypot(peer.group.position.x-animal.group.position.x,peer.group.position.z-animal.group.position.z);
     if(separation>radius)continue;
-    peer.communicationResponse=communicationType;peer.communicationResponseUntil=Math.max(peer.communicationResponseUntil||0,elapsed+(communicationType==='alarm'?2.1:1.3));
-    if(communicationType==='alarm'){peer.groupThreatX=animal.groupThreatX;peer.groupThreatZ=animal.groupThreatZ;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+1.6)}
-    else if(communicationType==='family'&&peer.familyId===animal.familyId){peer.familyCallUntil=Math.max(peer.familyCallUntil||0,elapsed+1.2)}
+    const peerSignalProfile=getFaunaLearnedSignalProfile(peer.learnedSignals,peer.culturalKnowledge,peer.learnedAlarmResponse);
+    peer.communicationResponse=communicationType;peer.communicationResponseUntil=Math.max(peer.communicationResponseUntil||0,elapsed+(communicationType==='alarm'?2.1:1.3)+peerSignalProfile.response);
+    if(communicationType==='alarm'){peer.groupThreatX=animal.groupThreatX;peer.groupThreatZ=animal.groupThreatZ;peer.groupAlarmUntil=Math.max(peer.groupAlarmUntil||0,elapsed+1.6+peerSignalProfile.response)}
+    else if(communicationType==='family'&&peer.familyId===animal.familyId){peer.familyCallUntil=Math.max(peer.familyCallUntil||0,elapsed+1.2+peerSignalProfile.response*.5)}
     else if(communicationType==='forage'){peer.sharedForageX=animal.sharedForageX;peer.sharedForageZ=animal.sharedForageZ;peer.sharedForageUntil=Math.max(peer.sharedForageUntil||0,elapsed+5)}
    }
    if(communicationType==='alarm'&&!planetData.alarmLanguageObserved){planetData.alarmLanguageObserved=true;const ecologist=awayTeam.find(member=>member.role==='XENOECOLOGIST')||awayTeam[0];if(ecologist)rememberCrew(ecologist,'wildlife alarm calls','native creatures exchanged distinct warning calls and coordinated responses across their group');updateUI()}

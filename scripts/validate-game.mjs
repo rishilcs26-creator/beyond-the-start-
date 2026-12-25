@@ -686,6 +686,24 @@ if(!html.includes('animal.approachResponseUntil=elapsed+linger')||!html.includes
 if(!html.includes("animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7"))fail('Wildlife alert state must honour the temperament-specific pause.');
 if(html.indexOf('function getFaunaApproachRadius(')>html.indexOf('function animate(frameNow='))fail('Temperament helper must stay outside the per-frame animation function.');
 
+const learnedSignalStart=html.indexOf('function getFaunaLearnedSignalProfile(');
+const learnedSignalEnd=html.indexOf('function animate(frameNow=',learnedSignalStart);
+if(learnedSignalStart<0||learnedSignalEnd<0)fail('Learned fauna signal helper could not be isolated.');
+else{
+ const source=html.slice(learnedSignalStart,learnedSignalEnd)+';globalThis.getFaunaLearnedSignalProfile=getFaunaLearnedSignalProfile;';
+ try{
+  const sandbox={};runInNewContext(source,sandbox,{timeout:1000});
+  const profile=sandbox.getFaunaLearnedSignalProfile;
+  const novice=profile(0,0,0),experienced=profile(5,.8,.7),capped=profile(99,9,9);
+  assert.equal(novice.reach,0,'Untrained fauna should retain baseline signal reach.');
+  assert.ok(experienced.reach>novice.reach&&experienced.response>novice.response,'Learned vocabulary and culture should improve relay and response.');
+  assert.ok(capped.reach<=4&&capped.response<=.9,'Learned signal benefits must remain bounded.');
+  assert.ok(profile(-4,-1,-2).reach===0,'Malformed negative knowledge must safely fall back to zero.');
+  checked++;
+  console.log('Learned fauna signal tests passed: novice baseline, cultural growth, caps and malformed data.');
+ }catch(error){fail('Learned fauna signal tests failed: '+(error.stack||error.message));}
+}
+if(!html.includes('peerSignalProfile.response')||!html.includes('learnedSignalProfile.reach'))fail('Learned culture must influence signal propagation and peer response.');
 const frameDiagnosticsStart = html.indexOf('function showAuroraRuntimeError(');
 const animateStart = html.indexOf('function animate(frameNow=');
 const animateEnd = html.indexOf('function getAuroraOrientationMode', animateStart);
