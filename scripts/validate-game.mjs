@@ -635,7 +635,7 @@ else {
 }
 
 assert.ok(html.includes("sprout:{name:'Pipkin'") && html.includes("mossback:{name:'Moss'"), 'Sproutling/Pipkin and Moss companion profiles must remain distinct.');
-assert.ok(html.includes("petFieldGiftButton').addEventListener('click'") && html.includes("?'LUMEN CALL'"), 'Lumen Call must remain the sprout profile field-gift ability label.');
+assert.ok(html.includes("petFieldGiftButton').addEventListener('click'") && html.includes(":'LUMEN CALL'"), 'Lumen Call must remain the sprout profile field-gift ability label.');
 checked++;
 console.log('Companion identity/ability binding checks passed: Pipkin, Moss and Lumen Call mapping.');
  
