@@ -1620,6 +1620,12 @@ let activeMocap=null,mocapMixer=null,mocapRequest=0;
 function clearMocap(){if(mocapMixer){mocapMixer.stopAllAction();mocapMixer=null}if(activeMocap){rec.group.remove(activeMocap);activeMocap.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}});activeMocap=null}}
 window.playMocap=function(id){const clip=mocapClips[id];if(!clip)return;const request=++mocapRequest;clearMocap();toast('Loading '+clip.label+'…');mocapLoader.load('./assets/mocap/'+clip.file,fbx=>{if(request!==mocapRequest)return;const bounds=new THREE.Box3().setFromObject(fbx),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const height=Math.max(size.y,.01);fbx.scale.setScalar(2.35/height);fbx.position.set(-center.x*fbx.scale.x,.3-bounds.min.y*fbx.scale.y,-7.1-center.z*fbx.scale.z);fbx.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const apply=m=>{m.transparent=true;m.opacity=.82;m.depthWrite=false;m.emissive=new THREE.Color(0x164b62);m.emissiveIntensity=.55;m.needsUpdate=true};if(Array.isArray(o.material))o.material.forEach(apply);else if(o.material)apply(o.material)}});rec.group.add(fbx);activeMocap=fbx;if(fbx.animations&&fbx.animations.length){mocapMixer=new THREE.AnimationMixer(fbx);mocapMixer.clipAction(fbx.animations[0]).reset().play()}toast(clip.label+' • hologram active')},undefined,error=>{if(request===mocapRequest)toast('Motion file missing: add '+clip.file+' to assets/mocap/')})};
 const cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraCollisionRay=new THREE.Raycaster();const crewWorldScratch=new THREE.Vector3();let cameraCollisionDistance=0;function showAuroraRuntimeError(stage,error){if(window.__auroraRuntimeErrorShown)return;window.__auroraRuntimeErrorShown=true;const panel=document.createElement('div');panel.id='auroraRuntimeDiagnostic';panel.style.cssText='position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1002;max-width:min(92vw,560px);padding:9px 12px;border:1px solid #e5a66b99;border-radius:10px;background:rgba(38,19,16,.94);color:#ffe8d6;font:600 10px/1.5 monospace;white-space:normal;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 5px 24px #0008';const message=error&&error.message?error.message:String(error||'Unknown error');panel.textContent='AURORA '+stage+' ERROR · '+message+' · scene objects '+scene.children.length+' · canvas '+renderer.domElement.width+'×'+renderer.domElement.height;document.body.appendChild(panel);console.error('[AURORA '+stage+']',error)}window.addEventListener('error',event=>showAuroraRuntimeError('SCRIPT',event.error||event.message));window.addEventListener('unhandledrejection',event=>showAuroraRuntimeError('ASYNC',event.reason));
+// BUILD 180 • Precomputed scalar temperament response; no per-frame profile objects.
+function getFaunaApproachRadius(temperament,trust=0,curiosity=.5){
+ const familiar=THREE.MathUtils.clamp(Number(trust)||0,0,1),interest=THREE.MathUtils.clamp(Number(curiosity)||0,0,1);
+ const base=temperament==='cautious'?4.25:temperament==='gentle'?3.45:temperament==='curious'?2.7:3.2;
+ return base-familiar*.9+interest*.35;
+}
 function animate(frameNow=performance.now()){requestAnimationFrame(animate);if(document.visibilityState==='hidden'||webglContextLost)return;if(frameNow-lastFrameTime<16.5)return;lastFrameTime=frameNow;let dt=Math.min(clock.getDelta(),.05);if(mobileGPU){renderPerfWindow+=dt;renderPerfFrames++;if(renderPerfWindow>=4){const measuredFps=renderPerfFrames/renderPerfWindow;let nextScale=adaptiveRenderScale;if(measuredFps<54)nextScale=Math.max(.72,adaptiveRenderScale-.06);else if(measuredFps>59)nextScale=Math.min(1,adaptiveRenderScale+.025);if(nextScale!==adaptiveRenderScale){adaptiveRenderScale=nextScale;renderer.setPixelRatio(renderScale())}renderPerfWindow=0;renderPerfFrames=0}}const elapsed=clock.elapsedTime;try{for(let i=0;i<nestEggs.length;i++){nestEggs[i].material.emissiveIntensity=.12+(planetData.nestProgress||0)*.32+Math.sin(elapsed*1.7+i)*.035;nestEggs[i].scale.y=1.18+(planetData.nestProgress||0)*.08;}if(elapsed-lastWildlifeSave>45){const growthElapsed=elapsed-lastWildlifeSave;lastWildlifeSave=elapsed;planetData.juvenileGrowth=THREE.MathUtils.clamp((Number(planetData.juvenileGrowth)||0)+growthElapsed/5400,0,1);updateUI()}if(mocapMixer)mocapMixer.update(dt);if(planetData.beaconActive)beaconOrb.scale.setScalar(1+.12*Math.sin(clock.elapsedTime*2.4));resonanceRing.rotation.z+=dt*.22;resonanceOrb.position.y=1.72+Math.sin(elapsed*1.35)*.09;if(!planetData.ancientEchoHeard)resonanceOrbMat.emissiveIntensity=1.05+.3*Math.sin(elapsed*2.1);planet.rotation.y+=dt*.018;cloud.rotation.y-=dt*.012;ring.rotation.z+=dt*.002;observatoryPlanet.rotation.y+=dt*.012;observatoryClouds.rotation.y-=dt*.009;
 if(mobileActive){camera.rotation.order='YXZ';camera.rotation.y=THREE.MathUtils.damp(camera.rotation.y,lookYawTarget,18,dt);camera.rotation.x=THREE.MathUtils.damp(camera.rotation.x,lookPitchTarget,18,dt)}
 const planetWind=currentArea==='PLANET SURFACE';
@@ -1723,12 +1729,6 @@ for(let i=0;i<windFoliage.length;i++){const leaf=windFoliage[i],phase=elapsed*.7
 for(let i=0;i<oasisRings.length;i++){const ring=oasisRings[i],pulse=(elapsed*.22+i*.31)%1;ring.scale.setScalar(.72+pulse*.75);ring.material.opacity=(1-pulse)*.28}
 // A slow, distant patrol path keeps the hunter atmospheric rather than an encounter or combat target.
 const hunterPhase=elapsed*.105;skyHunter.visible=planetWind&&!stormActive;skyHunter.position.set(surfaceCenter.x+Math.sin(hunterPhase)*19,0,surfaceCenter.z-25+Math.cos(hunterPhase*.72)*12);skyHunter.rotation.y=Math.atan2(Math.cos(hunterPhase)*19,-Math.sin(hunterPhase*.72)*8.6);skyHunter.position.y=6.8+Math.sin(elapsed*.72)*.55;for(let i=0;i<hunterWings.length;i++)hunterWings[i].rotation.z=(i===0?-.12:.12)+Math.sin(elapsed*4.2+i*Math.PI)*.22;
-// BUILD 179 • Temperament shapes the quiet moment before a creature decides to retreat.
-function getFaunaApproachResponse(temperament,trust=0,curiosity=.5){
- const familiar=THREE.MathUtils.clamp(Number(trust)||0,0,1),interest=THREE.MathUtils.clamp(Number(curiosity)||0,0,1);
- const profile=temperament==='cautious'?{radius:4.25,linger:2.8,kind:'watchful'}:temperament==='gentle'?{radius:3.45,linger:2.1,kind:'soft'}:temperament==='curious'?{radius:2.7,linger:1.65,kind:'curious'}:{radius:3.2,linger:1.8,kind:'neutral'};
- return {radius:profile.radius-familiar*.9+interest*.35,linger:profile.linger*(1-familiar*.28),kind:profile.kind};
-}
 for(const animal of wildlifeActors){
  if(!animal.group.visible||(animal.rare&&!planetData.beaconActive))continue;
  let nearest={actor:playerAvatar,dx:animal.group.position.x-playerAvatar.position.x,dz:animal.group.position.z-playerAvatar.position.z,dist:Infinity};
@@ -1841,13 +1841,16 @@ for(const animal of wildlifeActors){
   }
   if(animal.dangerMemoryUntil<elapsed){animal.dangerMemoryX=null;animal.dangerMemoryZ=null}
  }
- const approachResponse=getFaunaApproachResponse(animal.temperament,animal.playerTrust,animal.curiosity);
- const alert=dist<fearRadius+approachResponse.radius&&dist>=fearRadius;
+ const approachRadius=getFaunaApproachRadius(animal.temperament,animal.playerTrust,animal.curiosity);
+ const alert=dist<fearRadius+approachRadius&&dist>=fearRadius;
  if(alert&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&elapsed>=(animal.approachResponseCheckAt||0)){
   animal.approachResponseCheckAt=elapsed+5.5+(animal.phase%1)*2;
-  animal.approachResponse=approachResponse.kind;
-  animal.approachResponseUntil=elapsed+approachResponse.linger;
-  if(approachResponse.kind==='curious'&&(animal.playerTrust||0)>.18){animal.callUntil=Math.max(animal.callUntil||0,elapsed+.55);animal.socialSignal='curious-observation'}
+  const cautious=animal.temperament==='cautious',curious=animal.temperament==='curious';
+  const familiarity=THREE.MathUtils.clamp(Number(animal.playerTrust)||0,0,1);
+  const linger=(cautious?2.8:curious?1.65:animal.temperament==='gentle'?2.1:1.8)*(1-familiarity*.28);
+  animal.approachResponse=cautious?'watchful':curious?'curious':animal.temperament==='gentle'?'soft':'neutral';
+  animal.approachResponseUntil=elapsed+linger;
+  if(curious&&familiarity>.18){animal.callUntil=Math.max(animal.callUntil||0,elapsed+.55);animal.socialSignal='curious-observation'}
  }
  const enteringFlee=dist<fearRadius&&animal.state!=='flee';
  if(dist<fearRadius){animal.fleeUntil=elapsed+1.25+(1-(animal.boldness||.5))*1.6;animal.memoryThreatUntil=elapsed+14+(1-(animal.boldness||.5))*10;animal.state='flee';if(enteringFlee){animal.dangerMemoryX=animal.group.position.x;animal.dangerMemoryZ=animal.group.position.z;animal.dangerMemoryUntil=elapsed+42}}
@@ -2010,7 +2013,7 @@ for(const animal of wildlifeActors){
   animal.stateUntil=elapsed+(drinkWindow?3.2:inspectWindow?2.8:socialActive?1.65:routineState==='rest'?3.8+(animal.phase%1)*2.8:routineState==='graze'?3.1+(animal.phase%1)*2.2:2.2+(animal.phase%1)*2.4);
   if(inspectWindow)animal.lastInspectAt=elapsed;
  }
- if(alert&&animal.state!=='flee'){animal.state='alert';animal.stateUntil=elapsed+.7}
+ if(alert&&animal.state!=='flee'&&animal.state!=='protect'&&animal.state!=='shelter'&&animal.state!=='alert'){animal.state='alert';animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7}
  let tx=animal.homeX+Math.sin(elapsed*.32+animal.phase)*1.6,tz=animal.homeZ+Math.cos(elapsed*.27+animal.phase)*1.4;
  // Individual routine signatures gently alter wandering patterns; bonded companions occasionally keep closer company.
  if(!animal.rare){const routine=animal.lifeRoutineBias||.5;tx+=Math.sin(elapsed*(.12+routine*.08)+animal.phase)*(.35+routine*.45);tz+=Math.cos(elapsed*(.1+routine*.07)+animal.phase)*(.3+(1-routine)*.4);if(animal.lifeRivalry>.32&&socialPeer&&socialPeer.state==='graze'&&animal.state==='graze'&&socialDistance<3){const away=Math.atan2(animal.group.position.z-socialPeer.group.position.z,animal.group.position.x-socialPeer.group.position.x);tx+=Math.cos(away)*animal.lifeRivalry*.65;tz+=Math.sin(away)*animal.lifeRivalry*.65}if(animal.lifeBond>.35&&animal.lifeCompanionIndex>=0){const companion=wildlifeActors.find(peer=>peer!==animal&&!peer.rare&&peer.speciesIndex===animal.lifeCompanionIndex);if(companion&&animal.state==='wander'&&companion.state!=='flee'){tx=THREE.MathUtils.lerp(tx,companion.group.position.x,.12*animal.lifeBond);tz=THREE.MathUtils.lerp(tz,companion.group.position.z,.12*animal.lifeBond)}}}
