@@ -66,6 +66,9 @@ else {
     assert.equal(validate({ planetData: { speciesEncountered: [0, 2] } }), '');
     assert.match(validate({ planetData: { speciesEncountered: [50] } }), /species encounter record is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncountered: ['invalid'] } } } }), /planetary species encounter record is malformed/i);
+    assert.equal(validate({ planetData: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 9, x: 4.2, z: -3.1 }] } }), '');
+    assert.match(validate({ planetData: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: 'not-a-date', localDay: 2, localHour: 9, x: 4, z: 3 }] } }), /species encounter timeline is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 24, x: 4, z: 3 }] } } } }), /planetary species encounter timeline is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
   } catch (error) {
