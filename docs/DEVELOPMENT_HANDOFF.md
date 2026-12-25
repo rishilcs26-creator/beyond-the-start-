@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `wildlife/build-168-per-world-fauna-layout`  
+Reviewed source baseline: `wildlife/build-169-circadian-activity-rhythms`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -156,6 +156,14 @@ Newly visited planets now receive a deterministic, world-index-seeded placement 
 Each common animal's generated position becomes its local home-range centre. Existing per-world wildlife habitat records override the generated position on return visits, preserving the player's discovered local ecosystem. Hidden/non-native species use the same deterministic fallback when no visible record exists, so their locations remain stable without exposing them in the Field Atlas.
 
 Automated tests cover repeatability within a world, variation between worlds, rare-species exclusion, saved-position restoration and transient behaviour reset. Real-world pathing, terrain clearance and collision behaviour still require browser/device testing.
+
+## 3H. Build 169 — species-specific circadian activity
+
+Native wildlife now responds to the planet's actual day-cycle phase. Crystalback, Prismwing and Aether Stag are diurnal; Mirebell and Cinderling are crepuscular; Vesper Moth is nocturnal; the original common fauna use a mixed rhythm.
+
+Activity profiles gently alter the balance of grazing, resting and wandering, routine duration and locomotion tempo. The system does not force a schedule or add objectives; it makes the same habitat feel different at dawn, dusk, day and night. Fleeing and protective responses retain their normal urgency.
+
+Automated tests verify the diurnal, nocturnal and crepuscular activity windows. Actual day/night behaviour, animal readability, animation timing and mobile performance still require runtime review.
 ## 4. Controls and platform considerations
 
 The source describes:
