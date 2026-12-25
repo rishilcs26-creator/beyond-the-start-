@@ -524,7 +524,7 @@ function sanitizeWildlifeMemories(savedRecords){
    thirst:bounded(record.thirst,.22,0,1),waterCare:bounded(record.waterCare,0,0,1),
    learnedWaterCare:bounded(record.learnedWaterCare,0,0,1),familyWaterGuides:integer(record.familyWaterGuides,0,0,999),
    curiosity:bounded(record.curiosity,.5,0,1),attachment:bounded(record.attachment,.5,0,1),
-   favoriteForageX:bounded(record.favoriteForageX,0,-1000,1000),favoriteForageZ:bounded(record.favoriteForageZ,0,-1000,1000),
+   favoriteForageX:record.favoriteForageX==null?null:bounded(record.favoriteForageX,0,-1000,1000),favoriteForageZ:record.favoriteForageZ==null?null:bounded(record.favoriteForageZ,0,-1000,1000),
    forageMemoryStrength:bounded(record.forageMemoryStrength,0,0,1),
    dangerMemoryX:record.dangerMemoryX==null?null:bounded(record.dangerMemoryX,0,-1000,1000),
    dangerMemoryZ:record.dangerMemoryZ==null?null:bounded(record.dangerMemoryZ,0,-1000,1000),
