@@ -665,25 +665,26 @@ else{
 }
 if(!html.includes('animal.crewGreetingUntil>elapsed')||!html.includes('greetingCrew.model.position'))fail('Recognised fauna must visibly orient toward the familiar specialist.');
 
-const approachStart=html.indexOf('function getFaunaApproachResponse(');
-const approachEnd=html.indexOf('for(const animal of wildlifeActors){',approachStart);
-if(approachStart<0||approachEnd<0)fail('Temperament-aware approach response helper could not be isolated.');
+const approachStart=html.indexOf('function getFaunaApproachRadius(');
+const approachEnd=html.indexOf('function animate(frameNow=',approachStart);
+if(approachStart<0||approachEnd<0)fail('Temperament-aware scalar response helper could not be isolated outside the frame loop.');
 else{
- const source=html.slice(approachStart,approachEnd)+';globalThis.getFaunaApproachResponse=getFaunaApproachResponse;';
+ const source=html.slice(approachStart,approachEnd)+';globalThis.getFaunaApproachRadius=getFaunaApproachRadius;';
  const sandbox={THREE:{MathUtils:{clamp:(v,min,max)=>Math.max(min,Math.min(max,v))}}};
  try{
   runInNewContext(source,sandbox,{timeout:1000});
-  const response=sandbox.getFaunaApproachResponse;
+  const response=sandbox.getFaunaApproachRadius;
   const cautious=response('cautious',0,.5),gentle=response('gentle',0,.5),curious=response('curious',0,.5),trusted=response('cautious',1,.5);
-  assert.ok(cautious.radius>gentle.radius&&gentle.radius>curious.radius,'Cautious fauna should notice approaches earlier than curious fauna.');
-  assert.ok(cautious.linger>curious.linger,'Cautious fauna should retain a longer watchful pause.');
-  assert.ok(trusted.radius<cautious.radius&&trusted.linger<cautious.linger,'Familiarity should soften the approach response.');
-  assert.equal(curious.kind,'curious');
+  assert.ok(cautious>gentle&&gentle>curious,'Cautious fauna should notice approaches earlier than curious fauna.');
+  assert.ok(trusted<cautious,'Familiarity should soften the approach radius.');
+  assert.ok(response('unknown',0,.5)>curious,'Unknown temperaments should use the safe neutral fallback.');
   checked++;
-  console.log('Temperament-aware approach tests passed: cautious, gentle and curious profiles plus familiarity softening.');
- }catch(error){fail('Temperament-aware approach tests failed: '+(error.stack||error.message));}
+  console.log('Temperament-aware scalar response tests passed: profile ordering, familiarity and fallback.');
+ }catch(error){fail('Temperament-aware scalar response tests failed: '+(error.stack||error.message));}
 }
-if(!html.includes('animal.approachResponseUntil=elapsed+approachResponse.linger')||!html.includes("animal.socialSignal='curious-observation'"))fail('Approach responses must create a bounded, non-hostile wildlife cue.');
+if(!html.includes('animal.approachResponseUntil=elapsed+linger')||!html.includes("animal.socialSignal='curious-observation'"))fail('Approach responses must retain a bounded pause and optional curious cue.');
+if(!html.includes("animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7"))fail('Wildlife alert state must honour the temperament-specific pause.');
+if(html.indexOf('function getFaunaApproachRadius(')>html.indexOf('function animate(frameNow='))fail('Temperament helper must stay outside the per-frame animation function.');
 
 const frameDiagnosticsStart = html.indexOf('function showAuroraRuntimeError(');
 const animateStart = html.indexOf('function animate(frameNow=');
