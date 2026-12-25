@@ -480,6 +480,21 @@ function startCaptainMoment(member){
 // BUILD 51 • DISTINCT CREW IDENTITY, HABITS & PERSONAL OPINIONS.
 // These authored preferences make the same discovery feel different to each specialist.
 awayTeam.forEach(member=>{const m=member.mind;if(!m)return;m.identity=member.role==='ENGINEER'?{curiosityStyle:'analytical',riskTolerance:.68,fieldPriority:'structures',socialStyle:'dry-warm',favoriteDiscovery:'resonator',patience:.74}:{curiosityStyle:'intuitive',riskTolerance:.38,fieldPriority:'living systems',socialStyle:'expressive',favoriteDiscovery:'wildlife',patience:.91};m.habits=member.role==='ENGINEER'?{checkEquipment:true,inspectPatterns:true,quietIntervals:1.18}:{checkEquipment:false,inspectPatterns:false,quietIntervals:1.42};m.opinions=m.opinions||{lastDisagreement:'',agreement:0,sharedTalks:0,relationshipArc:'new'};m.opinions.sharedTalks=Number(m.opinions.sharedTalks)||0;m.opinions.relationshipArc=m.opinions.relationshipArc||'new';});
+// BUILD 177 • Species-aware away-team field observation profiles.
+// Profiles are shared static data: the animation loop reads them without creating meshes or per-frame objects.
+const crewWildlifeObservationProfiles=[
+ {engineer:{tempo:2.7,left:-.28,right:-.5,head:-.07,spread:-.08,dwell:3.4,cooldown:24},xenobiologist:{tempo:3.2,left:-.36,right:-.44,head:-.1,spread:.1,dwell:3.4,cooldown:24}},
+ {engineer:{tempo:3.1,left:-.34,right:-.46,head:-.09,spread:-.04,dwell:4.1,cooldown:28},xenobiologist:{tempo:3.7,left:-.42,right:-.5,head:-.13,spread:.14,dwell:4.1,cooldown:28}},
+ {engineer:{tempo:2.4,left:-.3,right:-.54,head:-.05,spread:-.1,dwell:3.7,cooldown:26},xenobiologist:{tempo:2.9,left:-.38,right:-.48,head:-.08,spread:.08,dwell:3.7,cooldown:26}},
+ {engineer:{tempo:3.4,left:-.25,right:-.58,head:-.12,spread:-.06,dwell:4.4,cooldown:31},xenobiologist:{tempo:4.1,left:-.4,right:-.46,head:-.16,spread:.18,dwell:4.4,cooldown:31}},
+ {engineer:{tempo:4.2,left:-.32,right:-.48,head:-.04,spread:-.12,dwell:3.2,cooldown:22},xenobiologist:{tempo:4.8,left:-.46,right:-.4,head:-.06,spread:.22,dwell:3.2,cooldown:22}},
+ {engineer:{tempo:2.2,left:-.3,right:-.52,head:-.14,spread:-.08,dwell:4.6,cooldown:34},xenobiologist:{tempo:2.6,left:-.38,right:-.54,head:-.18,spread:.12,dwell:4.6,cooldown:34}}
+];
+function getCrewWildlifeObservationProfile(role,speciesIndex){
+ const index=Number.isInteger(speciesIndex)&&speciesIndex>=0&&speciesIndex<crewWildlifeObservationProfiles.length?speciesIndex:0;
+ const profiles=crewWildlifeObservationProfiles[index];
+ return role==='ENGINEER'?profiles.engineer:profiles.xenobiologist;
+}
 function crewOpinion(member,event){const m=member?.mind;if(!m)return '';if(event==='resonator')return m.identity.curiosityStyle==='analytical'?'measure the signal before we decide what it means':'listen to what the place is telling us';if(event==='wildlife')return m.identity.riskTolerance>.55?'observe from a safe distance and map its movement':'give it room and let it choose whether to return';if(event==='discovery')return m.identity.fieldPriority==='structures'?'understand how it is built':'understand what depends on it';return 'take our time and learn from the place';}
 function rememberCrew(member,event,detail=''){
  const mind=member?.mind;if(!mind)return;
@@ -2243,9 +2258,9 @@ if(currentArea==='PLANET SURFACE'){
     if(distance>4.8&&distance<observationDistance){observation=animal;observationDistance=distance}
    }
    if(observation){
-    member.bioObserveTarget=observation;member.bioObserveUntil=elapsed+3.8;
-    rememberCrew(member,'wildlife',observation.rare?'lumenwing':'native life');
-    member.bioObserveNext=elapsed+22+Math.random()*12;
+    member.bioObserveTarget=observation;const observationProfile=getCrewWildlifeObservationProfile(member.role,observation.speciesIndex);member.bioObserveUntil=elapsed+observationProfile.dwell;member.bioObserveCooldown=observationProfile.cooldown;
+    rememberCrew(member,'wildlife',observation.rare?'lumenwing':'species-'+observation.speciesIndex);
+    member.bioObserveNext=elapsed+observationProfile.cooldown;
     member.aiMode='observe-wildlife';member.aiTargetX=member.model.position.x;member.aiTargetZ=member.model.position.z;
     toast(member.name+' is observing native wildlife');
    }
@@ -2382,13 +2397,14 @@ if(currentArea==='PLANET SURFACE'){
   }
   if(member.bioObserveUntil>elapsed&&member.bioObserveTarget){
    member.model.rotation.y=THREE.MathUtils.damp(member.model.rotation.y,Math.atan2(lookX,lookZ),4.2,dt);
-   const scanBeat=.5+.5*Math.sin(elapsed*3.2+member.phase);
-   if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,-.09,3.2,dt);
-   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,-.34-scanBeat*.08,3.4,dt);
-   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,-.48-scanBeat*.1,3.4,dt);
-   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,-.12,3,dt);
-   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,.12,3,dt);
-  }else if(member.bioObserveTarget){member.bioObserveTarget=null;member.bioObserveNext=elapsed+12+Math.random()*10;}
+   const scanProfile=getCrewWildlifeObservationProfile(member.role,member.bioObserveTarget.speciesIndex);
+   const scanBeat=.5+.5*Math.sin(elapsed*scanProfile.tempo+member.phase);
+   if(member.actor.head)member.actor.head.rotation.x=THREE.MathUtils.damp(member.actor.head.rotation.x,scanProfile.head,3.2,dt);
+   member.actor.armL.rotation.x=THREE.MathUtils.damp(member.actor.armL.rotation.x,scanProfile.left-scanBeat*.075,3.4,dt);
+   member.actor.armR.rotation.x=THREE.MathUtils.damp(member.actor.armR.rotation.x,scanProfile.right-scanBeat*.095,3.4,dt);
+   member.actor.armL.rotation.z=THREE.MathUtils.damp(member.actor.armL.rotation.z,scanProfile.spread,3,dt);
+   member.actor.armR.rotation.z=THREE.MathUtils.damp(member.actor.armR.rotation.z,-scanProfile.spread,3,dt);
+  }else if(member.bioObserveTarget){member.bioObserveTarget=null;member.bioObserveNext=elapsed+(member.bioObserveCooldown||18)+Math.random()*5;member.bioObserveCooldown=0;}
  }
  // Resolve the specialist references before either autonomous conversation check.
  const sol=awayTeam.find(m=>m.role==='ENGINEER'),tavi=awayTeam.find(m=>m.role==='XENOECOLOGIST');
