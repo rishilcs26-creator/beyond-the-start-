@@ -540,9 +540,18 @@ function sanitizeWildlifeMemories(savedRecords){
  }
  return clean;
 }
+function sanitizeFieldWaypoint(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const worldIndex=normalizeWorldProfileIndex(value.worldIndex);
+ if(worldIndex===null||typeof value.x!=='number'||!Number.isFinite(value.x)||Math.abs(value.x)>10000||typeof value.z!=='number'||!Number.isFinite(value.z)||Math.abs(value.z)>10000)return null;
+ const id=typeof value.id==='string'&&/^[a-z0-9_-]{1,48}$/i.test(value.id)?value.id:null;
+ const name=typeof value.name==='string'?value.name.split('').filter(character=>character.charCodeAt(0)>=32&&character.charCodeAt(0)!==127).join('').trim().slice(0,64):'';
+ if(!id||!name)return null;
+ return {id,name,x:Number(value.x.toFixed(2)),z:Number(value.z.toFixed(2)),worldIndex};
+}
 function sanitizePlanetWildlifeProfile(profile){
  if(!profile||typeof profile!=='object'||Array.isArray(profile))return {};
- return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity)};
+ return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity),fieldWaypoint:sanitizeFieldWaypoint(profile.fieldWaypoint)};
 }
 // BUILD 184 • Canonical, bounded planet-profile indexing across save, restore and travel.
 // BUILD 185 • Validate travel destinations before any profile snapshot or runtime mutation.
@@ -1272,10 +1281,11 @@ let atlasOpen=false,atlasNextDraw=0;
 // BULK 137 • Player-chosen field waypoints: orientation without mission pressure or automatic routing.
 let activeFieldWaypoint=null,lastWaypointHudUpdate=0;
 function restoreSavedFieldWaypoint(){
- const saved=planetData.fieldWaypoint,worldIndex=Number(planetData.currentWorldIndex);
- if(saved&&Number(saved.worldIndex)===worldIndex&&Number.isFinite(Number(saved.x))&&Number.isFinite(Number(saved.z))){
-  activeFieldWaypoint={id:String(saved.id||'saved-place'),name:String(saved.name||'FIELD WAYPOINT'),x:surfaceCenter.x+Number(saved.x),z:surfaceCenter.z+Number(saved.z),worldIndex};
- }else activeFieldWaypoint=null;
+ const saved=sanitizeFieldWaypoint(planetData.fieldWaypoint),worldIndex=normalizeWorldProfileIndex(planetData.currentWorldIndex);
+ if(saved&&saved.worldIndex===worldIndex){
+  planetData.fieldWaypoint=saved;
+  activeFieldWaypoint={id:saved.id,name:saved.name,x:surfaceCenter.x+saved.x,z:surfaceCenter.z+saved.z,worldIndex};
+ }else{delete planetData.fieldWaypoint;activeFieldWaypoint=null;}
  const hud=document.getElementById('fieldWaypointHud');if(hud)hud.style.display=activeFieldWaypoint&&currentArea==='PLANET SURFACE'?'block':'none';
 }
 function availableFieldWaypoints(){
@@ -1289,8 +1299,9 @@ function refreshFieldWaypointChoices(){
  const select=document.getElementById('atlasWaypointSelect');if(!select)return;const places=availableFieldWaypoints(),selected=activeFieldWaypoint?.id||'';select.innerHTML='<option value="">Choose a discovered place…</option>'+places.map(place=>'<option value="'+place.id+'">'+escapeJournalText(place.name)+'</option>').join('');if(places.some(place=>place.id===selected))select.value=selected;
 }
 function setFieldWaypoint(id){
- const place=availableFieldWaypoints().find(item=>item.id===id);if(!place){toast('That place has not been discovered yet');return}
- activeFieldWaypoint={...place,worldIndex:Number(planetData.currentWorldIndex)||0};planetData.fieldWaypoint={id:place.id,name:place.name,x:Number((place.x-surfaceCenter.x).toFixed(2)),z:Number((place.z-surfaceCenter.z).toFixed(2)),worldIndex:activeFieldWaypoint.worldIndex};updateUI();closeExpeditionAtlas();document.getElementById('fieldWaypointHud').style.display='block';toast('FIELD WAYPOINT SET · '+place.name);
+ const place=availableFieldWaypoints().find(item=>item.id===id),worldIndex=normalizeWorldProfileIndex(planetData.currentWorldIndex);if(!place||worldIndex===null||!Number.isFinite(place.x)||!Number.isFinite(place.z)){toast('That place is not available for this world');return false}
+ const saved=sanitizeFieldWaypoint({id:place.id,name:place.name,x:Number((place.x-surfaceCenter.x).toFixed(2)),z:Number((place.z-surfaceCenter.z).toFixed(2)),worldIndex});if(!saved){toast('That location could not be saved');return false}
+ activeFieldWaypoint={...place,worldIndex};planetData.fieldWaypoint=saved;updateUI();closeExpeditionAtlas();document.getElementById('fieldWaypointHud').style.display='block';toast('FIELD WAYPOINT SET · '+place.name);return true;
 }
 function clearFieldWaypoint(){activeFieldWaypoint=null;delete planetData.fieldWaypoint;document.getElementById('fieldWaypointHud').style.display='none';updateUI();toast('FIELD WAYPOINT CLEARED')}
 function updateFieldWaypointHud(elapsed){
