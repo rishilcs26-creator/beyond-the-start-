@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getFloraCompanionResponse','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getFloraCompanionResponse','function getNativeFaunaMotionProfile','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -363,6 +363,30 @@ else {
     console.log('Native flora companion-response tests passed: four distinct Rootsong responses.');
   } catch (error) {
     fail('Native flora companion-response tests failed: ' + error.message);
+  }
+}
+
+
+const motionStart = html.indexOf('const nativeFaunaMotionProfiles=');
+const motionEnd = html.indexOf('function addPlanetaryFauna', motionStart);
+if (motionStart < 0 || motionEnd < 0) fail('Native fauna motion profiles could not be isolated for tests.');
+else {
+  const motionSource = html.slice(motionStart, motionEnd) + ';globalThis.getNativeFaunaMotionProfile = getNativeFaunaMotionProfile;';
+  const motionSandbox = {};
+  try {
+    runInNewContext(motionSource, motionSandbox, { timeout: 1000 });
+    const get = motionSandbox.getNativeFaunaMotionProfile;
+    const crystalback = get(3), prismwing = get(4), mirebell = get(5);
+    assert.ok(crystalback.crystalFold > 0 && crystalback.crystalGlow > 0);
+    assert.ok(prismwing.fleeWingRate > prismwing.wingRate);
+    assert.ok(prismwing.restHoverHeight < prismwing.hoverHeight);
+    assert.ok(mirebell.wadeOpen > mirebell.frillOpen);
+    assert.ok(mirebell.alarmFold < mirebell.frillOpen);
+    assert.equal(get(0), null);
+    checked++;
+    console.log('Native fauna motion tests passed: three distinct state-responsive movement profiles.');
+  } catch (error) {
+    fail('Native fauna motion tests failed: ' + error.message);
   }
 }
 
