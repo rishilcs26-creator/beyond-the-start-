@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: https://github.com/rishilcs26-creator/beyond-the-start-  
-Reviewed source baseline: `flora/build-167-planet-specific-flora-layout`  
+Reviewed source baseline: `wildlife/build-168-per-world-fauna-layout`  
 This document is a technical handover, not a claim that the game is finished or that every planned system is implemented.
 
 ## 1. Project identity and non-negotiable creative direction
@@ -148,6 +148,14 @@ Each world now receives a deterministic native-flora layout derived from its wor
 Flora position offsets are saved relative to the planetary surface origin alongside vitality, moisture, soil nutrients and pollination state. Returning to a world restores its saved arrangement; legacy saves without position fields receive a deterministic layout and retain their existing plant condition records.
 
 Portable-save validation now supports all eight flora species in root and world-profile encounter journals, validates bounded flora position records, and preserves older records without position fields. Tests cover same-world determinism, cross-world variation, saved-layout restoration, rare-plant anchors, eight-species journals and malformed coordinates.
+
+## 3G. Build 168 — deterministic per-world wildlife habitats
+
+Newly visited planets now receive a deterministic, world-index-seeded placement for common fauna. Species are spread around the planetary surface with clearance around major landing, oasis and resonator landmarks and minimum spacing between animals. Rare fauna are never moved by this layout generator.
+
+Each common animal's generated position becomes its local home-range centre. Existing per-world wildlife habitat records override the generated position on return visits, preserving the player's discovered local ecosystem. Hidden/non-native species use the same deterministic fallback when no visible record exists, so their locations remain stable without exposing them in the Field Atlas.
+
+Automated tests cover repeatability within a world, variation between worlds, rare-species exclusion, saved-position restoration and transient behaviour reset. Real-world pathing, terrain clearance and collision behaviour still require browser/device testing.
 ## 4. Controls and platform considerations
 
 The source describes:
