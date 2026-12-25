@@ -70,6 +70,8 @@ else {
     assert.match(validate({ planetData: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: 'not-a-date', localDay: 2, localHour: 9, x: 4, z: 3 }] } }), /species encounter timeline is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { speciesEncounterRecords: [{ speciesIndex: 1, firstSeenAt: new Date().toISOString(), localDay: 2, localHour: 24, x: 4, z: 3 }] } } } }), /planetary species encounter timeline is malformed/i);
     assert.equal(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 1, z: -2, homeX: 0, homeZ: 0 }] } }), '');
+    assert.match(validate({ planetData: { rareFloraSeen: true } }), /^$/);
+    assert.match(validate({ planetData: { rareFloraSeen: 'yes' } }), /rare flora discovery flag is malformed/i);
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: NaN }] } } } }), /planetary wildlife habitat archive is malformed/i);
@@ -210,6 +212,8 @@ else {
     assert.equal(native(5, 1), false);
     assert.equal(native(6, 6), true);
     assert.equal(native(6, 2), false);
+    assert.equal(native(7, 3), true);
+    assert.equal(native(7, 2), false);
     checked++;
     console.log('Biome-native flora distribution tests passed: 13 habitat cases.');
   } catch (error) {
@@ -468,16 +472,46 @@ else {
   const catalogSandbox = {};
   try {
     runInNewContext(catalogSource, catalogSandbox, { timeout: 1000 });
-    assert.deepEqual(Array.from(catalogSandbox.floraSpeciesNames), ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom','Sunveil Bloom','Emberroot','Glacial Lantern']);
+    assert.deepEqual(Array.from(catalogSandbox.floraSpeciesNames), ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid']);
     assert.ok(html.includes('const species=i%7,leafCount=[3,4,5,4,4,5,3][species]'));
     assert.ok(html.includes('species===4?new THREE.DodecahedronGeometry'));
     assert.ok(html.includes('species===5?new THREE.ConeGeometry'));
     assert.ok(html.includes('species===6?new THREE.OctahedronGeometry'));
+    assert.ok(html.includes('species:7,rare:true'));
+    assert.ok(html.includes('function updateRareFloraVisibility'));
+    assert.ok(html.includes('plant.rare||!!planetData.ancientEchoHeard'));
     assert.ok(html.includes('plantLeafMats[(species+j)%plantLeafMats.length]'));
     assert.ok(html.includes('foragePreference:[[.92,.35,.55,.28,.82,.2,.65]'));
     checked++;
     console.log('Native flora catalog tests passed: seven named species with distinct seed-pod silhouettes.');
   } catch (error) { fail('Native flora catalog tests failed: ' + error.message); }
+}
+
+const rareFloraHelperStart = html.indexOf('function updateRareFloraVisibility(');
+const rareFloraHelperEnd = html.indexOf('let floraEncounterCheckAt', rareFloraHelperStart);
+if (rareFloraHelperStart < 0 || rareFloraHelperEnd < 0) fail('Rare flora visibility helper could not be isolated for tests.');
+else {
+  const rareSandbox = {
+    planetData: { ancientEchoHeard: false, currentWorldIndex: 0 },
+    alienPlants: [{ rare: true, species: 7, group: { visible: false } }, { rare: false, species: 0, group: { visible: true } }],
+    isFloraNativeToBiome: (species, biome) => species === 7 && [0,3,6,9].includes(biome)
+  };
+  try {
+    const helper = html.slice(rareFloraHelperStart, rareFloraHelperEnd) + ';globalThis.updateRareFloraVisibility=updateRareFloraVisibility;';
+    runInNewContext(helper, rareSandbox, { timeout: 1000 });
+    rareSandbox.updateRareFloraVisibility(0);
+    assert.equal(rareSandbox.alienPlants[0].group.visible, false);
+    rareSandbox.planetData.ancientEchoHeard = true;
+    rareSandbox.updateRareFloraVisibility(0);
+    assert.equal(rareSandbox.alienPlants[0].group.visible, true);
+    rareSandbox.updateRareFloraVisibility(2);
+    assert.equal(rareSandbox.alienPlants[0].group.visible, false);
+    rareSandbox.updateRareFloraVisibility(9);
+    assert.equal(rareSandbox.alienPlants[0].group.visible, true);
+    assert.equal(rareSandbox.alienPlants[1].group.visible, true);
+    checked++;
+    console.log('Rare Resonance Orchid tests passed: signal unlock, native-biome gating and ordinary-flora preservation.');
+  } catch (error) { fail('Rare flora visibility tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
