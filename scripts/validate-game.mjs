@@ -85,7 +85,7 @@ else {
     assert.equal(validate({ planetData: { floraRecords: [{ x: 12, z: -14, vitality: .8, moisture: .6 }] } }), '');
     assert.match(validate({ planetData: { floraRecords: [{ x: 101, z: 0 }] } }), /flora habitat archive is malformed/i);
     assert.match(validate({ planetData: { floraRecords: [{ x: 0, z: '2' }] } }), /flora habitat archive is malformed/i);
-    assert.match(validate({ planetData: { worldProfiles: { 0: { floraRecords: [{ x: 0, z: -101 }] } } }), /planetary flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { floraRecords: [{ x: 0, z: -101 }] } } } }), /planetary flora habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } }), /planetary flora encounter timeline is malformed/i);
     checked++;
     console.log('Portable campaign validation tests passed: expanded eight-species flora archive and legacy/new position records.');
