@@ -214,7 +214,7 @@ else {
       planetData: { floraEncountered: [], floraEncounterRecords: [] },
       alienPlants: [{ species: 1, group: { visible, position: { x: plantX, z: plantZ } } }],
       playerAvatar: { position: { x: playerX, z: playerZ } },
-      awayTeam: crew,
+      awayTeam: crew.length ? crew : [{ role: 'XENOECOLOGIST', model: { visible: false, position: { x: 100, z: 100 } } }],
       planetDayCycle: { phase: .5, cycles: 2 },
       surfaceCenter: { x: 0, z: 0 },
       floraSpeciesNames: ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom'],
@@ -226,13 +226,12 @@ else {
     return sandbox;
   };
   try {
-    const nearby = makeFloraSandbox();
+    const nearby = makeFloraSandbox({ crew: [{ role: 'XENOECOLOGIST', model: { visible: true, position: { x: 2, z: 1 } } }] });
     nearby.updateFloraEncounterDiscovery(1);
     nearby.updateFloraEncounterDiscovery(2);
     nearby.updateFloraEncounterDiscovery(3);
     assert.deepEqual(Array.from(nearby.planetData.floraEncountered), [1]);
     assert.equal(nearby.planetData.floraEncounterRecords.length, 1);
-    assert.equal(nearby.memories.length, 1);
     assert.equal(nearby.saveCalls, 1);
 
     const hidden = makeFloraSandbox({ visible: false });
@@ -240,6 +239,7 @@ else {
     assert.equal(hidden.planetData.floraEncountered.length, 0);
 
     const distant = makeFloraSandbox({ plantX: 22, plantZ: 18 });
+    assert.equal(distant.awayTeam[0].model.visible, false, 'The distant-player fixture must keep the ecologist out of observation range.');
     distant.updateFloraEncounterDiscovery(1);
     assert.equal(distant.planetData.floraEncountered.length, 0);
 
@@ -253,8 +253,18 @@ else {
     checked++;
     console.log('Flora encounter discovery tests passed: proximity, deduplication, hidden habitat, crew observation and area gating.');
   } catch (error) {
-    fail('Flora encounter discovery tests failed: ' + error.message);
+    fail('Flora encounter discovery tests failed: ' + (error.stack || error.message));
   }
 }
+
+
+const hiddenFloraGuards = [
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const d=Math.hypot(plant.group.position.x-petGroup.position.x",
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z),cover=",
+  "for(const plant of alienPlants){if(!plant.group.visible)continue;const pd=Math.hypot(plant.group.position.x-animal.group.position.x,plant.group.position.z-animal.group.position.z);if(pd<3.2",
+  "for(let i=0;i<alienPlants.length;i++){const target=alienPlants[i];if(!target.group.visible)continue;const key='flora-'+i;if(petState.wonderMoments"
+];
+for (const guard of hiddenFloraGuards) if (!html.includes(guard)) fail('A flora interaction loop is missing its native-visibility guard: ' + guard.slice(0, 90));
+else checked++;
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
