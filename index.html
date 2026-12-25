@@ -167,7 +167,7 @@ if(performanceDebugEnabled){
 }
 function formatPerformanceReadout(metrics){
  const fps=Math.max(0,Math.round(Number(metrics.fps)||0)),frameMs=Math.max(0,Number(metrics.frameMs)||0).toFixed(1),scale=Math.max(.1,Number(metrics.scale)||1).toFixed(2),calls=Math.max(0,Math.round(Number(metrics.calls)||0)),triangles=Math.max(0,Math.round(Number(metrics.triangles)||0)),geometries=Math.max(0,Math.round(Number(metrics.geometries)||0)),textures=Math.max(0,Math.round(Number(metrics.textures)||0));
- return ['AURORA PERFORMANCE',fps+' FPS · '+frameMs+' ms','RENDER SCALE '+scale+'x',calls+' DRAW CALLS · '+triangles.toLocaleString()+' TRIANGLES',geometries+' GEOMETRIES · '+textures+' TEXTURES'].join('\\n');
+ return ['AURORA PERFORMANCE',fps+' FPS · '+frameMs+' ms','RENDER SCALE '+scale+'x',calls+' DRAW CALLS · '+triangles.toLocaleString()+' TRIANGLES',geometries+' GEOMETRIES · '+textures+' TEXTURES'].join('\n');
 }
 function updatePerformanceDiagnostics(frameNow){
  if(!performancePanel)return;
