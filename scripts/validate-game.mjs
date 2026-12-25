@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getFloraCompanionResponse','function getNativeFaunaCallProfile','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -342,5 +342,28 @@ const unguardedFaunaPeers = [
 for (const pattern of unguardedFaunaPeers) if (html.includes(pattern)) fail('A hidden-fauna social loop is missing its visibility guard.');
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible||peer.groupId!==animal.groupId)continue;')) fail('Same-group wildlife peer loop lacks native visibility gating.');
 if (!html.includes('if(peer===animal||peer.rare||!peer.group.visible)continue;')) fail('Cross-group wildlife communication lacks native visibility gating.');
+
+
+const floraResponseStart = html.indexOf('const floraCompanionResponseProfiles=');
+const floraResponseEnd = html.indexOf('const alienPlants=[]', floraResponseStart);
+if (floraResponseStart < 0 || floraResponseEnd < 0) fail('Flora companion-response profiles could not be isolated for tests.');
+else {
+  const responseSource = html.slice(floraResponseStart, floraResponseEnd) + ';globalThis.getFloraCompanionResponse = getFloraCompanionResponse;';
+  const responseSandbox = {};
+  try {
+    runInNewContext(responseSource, responseSandbox, { timeout: 1000 });
+    const get = responseSandbox.getFloraCompanionResponse;
+    const profiles = [0,1,2,3].map(get);
+    assert.equal(new Set(profiles.map(profile => profile.tint)).size, 4);
+    assert.ok(profiles[0].leafUnfurl > profiles[1].leafUnfurl);
+    assert.ok(profiles[1].stemPulse > profiles[0].stemPulse);
+    assert.ok(profiles[3].podTurn > profiles[2].podTurn);
+    assert.equal(get(99).tint, profiles[0].tint);
+    checked++;
+    console.log('Native flora companion-response tests passed: four distinct Rootsong responses.');
+  } catch (error) {
+    fail('Native flora companion-response tests failed: ' + error.message);
+  }
+}
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
