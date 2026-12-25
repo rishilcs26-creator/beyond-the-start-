@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -173,6 +173,12 @@ else {
     assert.equal(native(4, 6), false);
     assert.equal(native(5, 6), true);
     assert.equal(native(5, 2), false);
+    assert.equal(native(6, 3), true);
+    assert.equal(native(6, 2), false);
+    assert.equal(native(7, 5), true);
+    assert.equal(native(7, 0), false);
+    assert.equal(native(8, 6), true);
+    assert.equal(native(8, 2), false);
     assert.equal(native(0, 8), true);
     checked++;
     console.log('Biome-native species distribution tests passed: 7 habitat cases.');
@@ -356,8 +362,8 @@ else {
   try {
     runInNewContext(callSource, callSandbox, { timeout: 1000 });
     const getProfile = callSandbox.getNativeFaunaCallProfile;
-    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5);
-    for (const profile of [crystalback, prismwing, mirebell]) {
+    const crystalback = getProfile(3), prismwing = getProfile(4), mirebell = getProfile(5), aetherStag = getProfile(6), cinderling = getProfile(7), vesperMoth = getProfile(8);
+    for (const profile of [crystalback, prismwing, mirebell, aetherStag, cinderling, vesperMoth]) {
       for (const type of ['alarm','family','forage','recognition','social']) assert.equal(profile[type].length, 2);
       assert.ok(profile.spacing > 0 && profile.duration > 0);
     }
@@ -365,6 +371,10 @@ else {
     assert.ok(prismwing.recognition[0] > crystalback.recognition[0]);
     assert.ok(prismwing.spacing < crystalback.spacing);
     assert.ok(mirebell.duration > prismwing.duration);
+    assert.equal(aetherStag.wave, 'sine');
+    assert.equal(cinderling.wave, 'triangle');
+    assert.ok(vesperMoth.spacing < prismwing.spacing);
+    assert.ok(aetherStag.duration > vesperMoth.duration);
     assert.equal(getProfile(0), null);
     checked++;
     console.log('Native fauna call-profile tests passed: three species, five call contexts and distinct acoustic envelopes.');
