@@ -124,7 +124,7 @@ else {
 
 
 const discoveryStart = html.indexOf('function isSpeciesEncountered(');
-const discoveryEnd = html.indexOf('\\nfunction applyWorldProfileRuntimeState', discoveryStart);
+const discoveryEnd = html.indexOf('function applyWorldProfileRuntimeState', discoveryStart);
 if (discoveryStart < 0 || discoveryEnd < 0) fail('Per-species discovery predicate could not be isolated for tests.');
 else {
   const discoverySource = html.slice(discoveryStart, discoveryEnd) + ';globalThis.isSpeciesEncountered = isSpeciesEncountered;';
