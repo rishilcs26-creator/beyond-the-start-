@@ -16,7 +16,7 @@ const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOver
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
   'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
-  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','auroraPerformancePanel',
+  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
 ];
@@ -75,8 +75,12 @@ else {
     assert.match(validate({ planetData: { floraEncountered: [4] } }), /flora encounter record is malformed/i);
     assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 0, firstSeenAt: 'bad-date', localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } } }), /planetary flora encounter timeline is malformed/i);
+    assert.equal(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 1, z: -2, homeX: 0, homeZ: 0 }] } }), '');
+    assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
+    assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: null }] } } } }), /planetary wildlife habitat archive is malformed/i);
     checked++;
-    console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
+    console.log('Portable campaign validation tests passed: 14 valid/invalid cases.');
   } catch (error) {
     fail('Portable campaign validation tests failed: ' + error.message);
   }
@@ -284,6 +288,36 @@ else {
     checked++;
     console.log('Live performance diagnostics formatting tests passed: FPS/frame time, render scale, GPU counters and invalid-value bounds.');
   } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
+}
+
+const habitatHelperStart = html.indexOf('function captureWildlifeHabitatRecords(');
+const habitatHelperEnd = html.indexOf('function applyWorldProfileRuntimeState', habitatHelperStart);
+if (habitatHelperStart < 0 || habitatHelperEnd < 0) fail('Wildlife habitat persistence helpers could not be isolated for tests.');
+else {
+  const habitatSource = html.slice(habitatHelperStart, habitatHelperEnd) + ';globalThis.captureWildlifeHabitatRecords=captureWildlifeHabitatRecords;globalThis.restoreWildlifeHabitatRecords=restoreWildlifeHabitatRecords;';
+  const habitatSandbox = {};
+  try {
+    runInNewContext(habitatSource, habitatSandbox, { timeout: 1000 });
+    const center = { x: 10, z: 20 };
+    const actors = [
+      { speciesIndex: 3, rare: false, spawnX: 11, spawnZ: 22, homeX: 11, homeZ: 22, group: { visible: true, position: { x: 13.25, z: 24.5 } }, state: 'graze', stateUntil: 50 },
+      { speciesIndex: 4, rare: false, spawnX: 5, spawnZ: 6, homeX: 5, homeZ: 6, group: { visible: false, position: { x: 7, z: 8 } }, state: 'wander', stateUntil: 0 },
+      { speciesIndex: 99, rare: true, spawnX: 0, spawnZ: 0, homeX: 0, homeZ: 0, group: { visible: true, position: { x: 0, z: 0 } }, state: 'rest', stateUntil: 0 }
+    ];
+    const records = habitatSandbox.captureWildlifeHabitatRecords(actors, center);
+    assert.deepEqual(JSON.parse(JSON.stringify(records)), [{ speciesIndex: 3, x: 3.25, z: 4.5, homeX: 1, homeZ: 2 }]);
+    actors[0].group.position.x = 90; actors[0].group.position.z = 91; actors[0].homeX = 80; actors[0].homeZ = 81; actors[0].state = 'flee';
+    const restored = habitatSandbox.restoreWildlifeHabitatRecords(actors, records, center);
+    assert.equal(restored, 1);
+    assert.equal(actors[0].group.position.x, 13.25); assert.equal(actors[0].group.position.z, 24.5);
+    assert.equal(actors[0].homeX, 11); assert.equal(actors[0].homeZ, 22); assert.equal(actors[0].state, 'wander');
+    assert.equal(actors[1].group.position.x, 5); assert.equal(actors[1].group.position.z, 6);
+    assert.equal(actors[2].group.position.x, 0);
+    const duplicateRecords = records.concat([{ speciesIndex: 3, x: 30, z: 30, homeX: 30, homeZ: 30 }]);
+    assert.equal(habitatSandbox.restoreWildlifeHabitatRecords(actors, duplicateRecords, center), 1);
+    checked++;
+    console.log('Per-world wildlife habitat tests passed: local capture, hidden/rare exclusion, spawn reset, range restoration and duplicate protection.');
+  } catch (error) { fail('Wildlife habitat persistence tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
