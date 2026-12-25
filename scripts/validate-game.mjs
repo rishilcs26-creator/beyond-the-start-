@@ -618,12 +618,14 @@ else{
   const roles=['ENGINEER','XENOECOLOGIST'];
   for(const role of roles){
    const values=Array.from({length:6},(_,index)=>profile(role,index));
-   for(const item of values)assert.ok(Number.isFinite(item.tempo)&&item.tempo>0&&Number.isFinite(item.left)&&Number.isFinite(item.right)&&Number.isFinite(item.head)&&Number.isFinite(item.spread));
+   for(const item of values)assert.ok(Number.isFinite(item.tempo)&&item.tempo>0&&Number.isFinite(item.left)&&Number.isFinite(item.right)&&Number.isFinite(item.head)&&Number.isFinite(item.spread)&&item.dwell>=3&&item.dwell<=5&&item.cooldown>=20&&item.cooldown<=36);
    assert.equal(new Set(values.map(item=>item.tempo)).size,6,'Each native species must have a distinct observation rhythm.');
   }
   assert.notEqual(profile('ENGINEER',0).left,profile('XENOECOLOGIST',0).left,'Engineering and xenobiology specialists must use distinct fieldwork poses.');
   assert.equal(profile('ENGINEER',99).tempo,profile('ENGINEER',0).tempo,'Unknown species indices must use the safe base profile.');
   assert.equal(profile('XENOECOLOGIST',-1).tempo,profile('XENOECOLOGIST',0).tempo,'Negative species indices must use the safe base profile.');
+  assert.equal(profile('ENGINEER',3).dwell,4.4,'Longer, deliberate fauna observations must use their authored dwell time.');
+  assert.equal(profile('XENOECOLOGIST',4).cooldown,22,'Quick, delicate fauna observations must use their authored cooldown.');
   checked++;
   console.log('Companion fauna observation tests passed: six species rhythms, two specialist poses and safe fallback.');
  }catch(error){fail('Companion fauna observation tests failed: '+(error.stack||error.message));}
