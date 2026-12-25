@@ -668,8 +668,8 @@ function captureWildlifeHabitatRecords(actors,center){
 function restoreWildlifeHabitatRecords(actors,records,center){
  for(const animal of actors){if(animal.rare)continue;const spawnX=Number.isFinite(animal.spawnX)?animal.spawnX:animal.homeX,spawnZ=Number.isFinite(animal.spawnZ)?animal.spawnZ:animal.homeZ;animal.group.position.x=spawnX;animal.group.position.z=spawnZ;animal.homeX=spawnX;animal.homeZ=spawnZ;animal.state='wander';animal.stateUntil=0;animal.grazingPlant=-1}
  if(!Array.isArray(records))return 0;
- let restored=0;
- for(const record of records.slice(0,16)){if(!record||!Number.isInteger(record.speciesIndex))continue;const animal=actors.find(candidate=>!candidate.rare&&candidate.speciesIndex===record.speciesIndex);if(!animal||!['x','z','homeX','homeZ'].every(key=>Number.isFinite(Number(record[key]))&&Math.abs(Number(record[key]))<=100))continue;animal.group.position.x=center.x+Number(record.x);animal.group.position.z=center.z+Number(record.z);animal.homeX=center.x+Number(record.homeX);animal.homeZ=center.z+Number(record.homeZ);restored++}
+ let restored=0;const restoredSpecies=new Set();
+ for(const record of records.slice(0,16)){if(!record||!Number.isInteger(record.speciesIndex)||restoredSpecies.has(record.speciesIndex))continue;const animal=actors.find(candidate=>!candidate.rare&&candidate.speciesIndex===record.speciesIndex);if(!animal||!['x','z','homeX','homeZ'].every(key=>Number.isFinite(Number(record[key]))&&Math.abs(Number(record[key]))<=100))continue;animal.group.position.x=center.x+Number(record.x);animal.group.position.z=center.z+Number(record.z);animal.homeX=center.x+Number(record.homeX);animal.homeZ=center.z+Number(record.homeZ);restoredSpecies.add(record.speciesIndex);restored++}
  return restored;
 }
 function applyWorldProfileRuntimeState(){
@@ -1164,7 +1164,7 @@ function ambientSparkle(){if(!worldAudioOn||currentArea!=='PLANET SURFACE')retur
 function playSkyweaveResonance(){if(!worldAudioOn||!worldAudio||worldAudio.state!=='running')return;const now=worldAudio.currentTime;[392,493.88,587.33].forEach((hz,i)=>{const osc=worldAudio.createOscillator(),gain=worldAudio.createGain();osc.type='sine';osc.frequency.setValueAtTime(hz,now+i*.24);gain.gain.setValueAtTime(.0001,now+i*.24);gain.gain.linearRampToValueAtTime(.022,now+i*.24+.35);gain.gain.exponentialRampToValueAtTime(.0001,now+i*.24+3.8);osc.connect(gain);gain.connect(ambientGain||worldAudio.destination);osc.start(now+i*.24);osc.stop(now+i*.24+3.9)})}
 // BULK 133 • Portable, user-controlled campaign transfer. Import never replaces the current save until validation succeeds.
 function validatePortableCampaign(value){
- const validHabitatRecords=records=>Array.isArray(records)&&records.length<=16&&records.every(record=>record&&Number.isInteger(record.speciesIndex)&&record.speciesIndex>=0&&record.speciesIndex<=31&&['x','z','homeX','homeZ'].every(key=>Number.isFinite(Number(record[key]))&&Math.abs(Number(record[key]))<=100));
+ const validHabitatRecords=records=>Array.isArray(records)&&records.length<=16&&records.every(record=>record&&Number.isInteger(record.speciesIndex)&&record.speciesIndex>=0&&record.speciesIndex<=31&&['x','z','homeX','homeZ'].every(key=>Number.isFinite(Number(record[key]))&&Math.abs(Number(record[key]))<=100))&&new Set(records.map(record=>record.speciesIndex)).size===records.length;
  if(!value||typeof value!=='object'||Array.isArray(value))return 'The file is not a campaign save.';
  if(value.saveVersion!=null&&(!Number.isInteger(Number(value.saveVersion))||Number(value.saveVersion)<0||Number(value.saveVersion)>2))return 'This save was created by an unsupported newer version.';
  if(value.playerName!=null&&(typeof value.playerName!=='string'||value.playerName.length>18))return 'The captain profile is invalid.';
