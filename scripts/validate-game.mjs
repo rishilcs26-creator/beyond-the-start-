@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','function buildPlanetFloraLayout','function applyPlanetFloraLayout','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','function buildPlanetWildlifeLayout','function buildPlanetFloraLayout','function applyPlanetFloraLayout','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -290,11 +290,11 @@ else {
   }
 }
 
-const habitatHelperStart = html.indexOf('function captureWildlifeHabitatRecords(');
+const habitatHelperStart = html.indexOf('function buildPlanetWildlifeLayout(');
 const habitatHelperEnd = html.indexOf('function applyWorldProfileRuntimeState', habitatHelperStart);
 if (habitatHelperStart < 0 || habitatHelperEnd < 0) fail('Wildlife habitat persistence helpers could not be isolated for tests.');
 else {
-  const habitatSource = html.slice(habitatHelperStart, habitatHelperEnd) + ';globalThis.captureWildlifeHabitatRecords=captureWildlifeHabitatRecords;globalThis.restoreWildlifeHabitatRecords=restoreWildlifeHabitatRecords;';
+  const habitatSource = html.slice(habitatHelperStart, habitatHelperEnd) + ';globalThis.buildPlanetWildlifeLayout=buildPlanetWildlifeLayout;globalThis.captureWildlifeHabitatRecords=captureWildlifeHabitatRecords;globalThis.restoreWildlifeHabitatRecords=restoreWildlifeHabitatRecords;';
   const habitatSandbox = {};
   try {
     runInNewContext(habitatSource, habitatSandbox, { timeout: 1000 });
@@ -304,19 +304,26 @@ else {
       { speciesIndex: 4, rare: false, spawnX: 5, spawnZ: 6, homeX: 5, homeZ: 6, group: { visible: false, position: { x: 7, z: 8 } }, state: 'wander', stateUntil: 0 },
       { speciesIndex: 99, rare: true, spawnX: 0, spawnZ: 0, homeX: 0, homeZ: 0, group: { visible: true, position: { x: 0, z: 0 } }, state: 'rest', stateUntil: 0 }
     ];
+    const layout = habitatSandbox.buildPlanetWildlifeLayout(actors, 4, center);
+    const repeatedLayout = habitatSandbox.buildPlanetWildlifeLayout(actors, 4, center);
+    const otherWorldLayout = habitatSandbox.buildPlanetWildlifeLayout(actors, 5, center);
+    assert.deepEqual(JSON.parse(JSON.stringify(layout)), JSON.parse(JSON.stringify(repeatedLayout)));
+    assert.notDeepEqual(JSON.parse(JSON.stringify(layout)), JSON.parse(JSON.stringify(otherWorldLayout)));
+    assert.equal(layout[2].x, -10); // rare actor remains at its current world-relative anchor
+    assert.equal(layout[2].z, -20);
     const records = habitatSandbox.captureWildlifeHabitatRecords(actors, center);
     assert.deepEqual(JSON.parse(JSON.stringify(records)), [{ speciesIndex: 3, x: 3.25, z: 4.5, homeX: 1, homeZ: 2 }]);
     actors[0].group.position.x = 90; actors[0].group.position.z = 91; actors[0].homeX = 80; actors[0].homeZ = 81; actors[0].state = 'flee';
-    const restored = habitatSandbox.restoreWildlifeHabitatRecords(actors, records, center);
+    const restored = habitatSandbox.restoreWildlifeHabitatRecords(actors, records, center, 4);
     const duplicateRestoreCount = habitatSandbox.restoreWildlifeHabitatRecords(actors, records.concat([{ speciesIndex: 3, x: 30, z: 30, homeX: 30, homeZ: 30 }]), center);
     assert.equal(duplicateRestoreCount, 1);
     assert.equal(restored, 1);
     assert.equal(actors[0].group.position.x, 13.25); assert.equal(actors[0].group.position.z, 24.5);
     assert.equal(actors[0].homeX, 11); assert.equal(actors[0].homeZ, 22); assert.equal(actors[0].state, 'wander');
-    assert.equal(actors[1].group.position.x, 5); assert.equal(actors[1].group.position.z, 6);
+    assert.equal(actors[1].group.position.x, center.x + layout[1].x); assert.equal(actors[1].group.position.z, center.z + layout[1].z);
     assert.equal(actors[2].group.position.x, 0);
     checked++;
-    console.log('Per-world wildlife habitat persistence tests passed: visible capture, unique-species restoration, transient-state reset and rare-species exclusion.');
+    console.log('Per-world wildlife habitat tests passed: deterministic new-world placement, saved home-range restore, transient-state reset and rare-species exclusion.');
   } catch (error) { fail('Wildlife habitat persistence tests failed: ' + error.message); }
 }
 
