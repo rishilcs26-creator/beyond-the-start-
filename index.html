@@ -38,6 +38,10 @@ body.leftHanded #lookZone{left:0;right:auto;width:58%}
 #rotateNotice .rotateCard{max-width:340px;border:1px solid #a8dce855;border-radius:20px;padding:25px;background:#091a2bdc;box-shadow:0 20px 70px #0009}
 #rotateNotice .phone{font-size:42px;margin-bottom:12px;display:block}
 @media (orientation:portrait) and (max-width:950px){#rotateNotice{display:flex}#intro{display:none!important}}
+/* Orientation state is also synchronised by JS for iOS Safari and embedded previews. */
+html.aurora-landscape #rotateNotice{display:none!important}
+html.aurora-portrait #rotateNotice{display:flex!important}
+html.aurora-landscape #intro{display:grid}
 @media (orientation:landscape) and (max-height:560px){
   /* Keep the settings control clear of the discovery panel and top-bar title. */
   #settingsButton{top:auto;right:max(12px,env(safe-area-inset-right));bottom:92px;padding:6px 9px;font-size:8px}
@@ -2460,8 +2464,23 @@ if(currentArea==='PLANET SURFACE'){
  }
 }
 if(atlasOpen&&clock.elapsedTime>=atlasNextDraw){atlasNextDraw=clock.elapsedTime+.18;drawExpeditionAtlas()}renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);if(travelOpen){updateGalaxyTravel(dt,elapsed);renderer.render(travelScene,travelCamera)}else{renderer.render(scene,camera)}const previewElement=document.getElementById('characterPreview');if(previewElement&&document.getElementById('gamePanel').style.display==='block'){const r=previewElement.getBoundingClientRect();if(r.width>0&&r.height>0){const dpr=Math.min(devicePixelRatio,1.8);renderer.setScissorTest(true);renderer.setViewport(r.left,innerHeight-r.bottom,r.width,r.height);renderer.setScissor(r.left,innerHeight-r.bottom,r.width,r.height);renderer.clearDepth();previewCamera.aspect=r.width/r.height;previewCamera.updateProjectionMatrix();previewAvatar.rotation.y+=dt*.28;renderer.render(characterPreviewScene,previewCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)}}}}animate();
+function getAuroraOrientationMode(width,height,mediaLandscape,screenOrientation,legacyOrientation){
+ const dimensionsLandscape=Number.isFinite(Number(width))&&Number.isFinite(Number(height))&&Number(width)>Number(height);
+ const screenLandscape=String(screenOrientation||'').toLowerCase().startsWith('landscape');
+ const legacyLandscape=Math.abs(Number(legacyOrientation))===90;
+ return mediaLandscape===true||screenLandscape||legacyLandscape||dimensionsLandscape?'landscape':'portrait';
+}
+function syncAuroraOrientation(){
+ const mediaLandscape=window.matchMedia?.('(orientation: landscape)').matches===true;
+ const mode=getAuroraOrientationMode(window.innerWidth,window.innerHeight,mediaLandscape,window.screen?.orientation?.type,window.orientation);
+ document.documentElement.classList.toggle('aurora-landscape',mode==='landscape');
+ document.documentElement.classList.toggle('aurora-portrait',mode==='portrait');
+ const notice=document.getElementById('rotateNotice');
+ if(notice)notice.style.display=mode==='landscape'?'none':'flex';
+ return mode;
+}
 const isTouchDevice=()=>matchMedia('(pointer: coarse)').matches||('ontouchstart' in window);window.__auroraStartGame=async()=>{if(worldAudioOn)worldAudio.resume();else startWorldAudio();if(isTouchDevice()){mobileActive=true;document.getElementById('mobile').style.display='none';document.getElementById('lookZone').style.display='block';document.getElementById('joystick').style.display='flex';try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation?.lock)await screen.orientation.lock('landscape')}catch(e){}}else{controls.unlock?.()}const savedIndex=Number(planetData.currentWorldIndex),destination=Number.isInteger(savedIndex)&&savedIndex>=0&&savedIndex<50?savedIndex:0;openGalaxyNavigation(true,destination)};window.__auroraMarkStarted?.();renderer.domElement.addEventListener('click',()=>{if(document.getElementById('intro').style.display==='none'&&!isTouchDevice()&&!controls.isLocked)controls.lock()});controls.addEventListener('unlock',()=>{});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix();renderer.setPixelRatio(renderScale())});window.addEventListener('orientationchange',()=>setTimeout(()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix()},250));updateUI();
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix();renderer.setPixelRatio(renderScale());syncAuroraOrientation()});window.addEventListener('orientationchange',()=>setTimeout(()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);travelCamera.aspect=innerWidth/innerHeight;travelCamera.updateProjectionMatrix();syncAuroraOrientation()},250));window.visualViewport?.addEventListener('resize',syncAuroraOrientation,{passive:true});window.addEventListener('pageshow',syncAuroraOrientation);syncAuroraOrientation();updateUI();
 // Developer phase selector is exposed only when explicitly launched with ?developer=1.
 const developerMode=new URLSearchParams(window.location.search).get('developer')==='1';window.__auroraDeveloperMode=developerMode;if(developerMode){const devButton=document.getElementById('devJumpButton');if(devButton)devButton.style.display='inline-flex';document.getElementById('intro').style.display='none';window.__auroraStartGame?.();toast('DEVELOPER MODE • phase selector enabled')}
 // Optional standalone planet preview: ?preview=planet starts directly at the existing
