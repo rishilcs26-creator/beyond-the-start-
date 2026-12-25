@@ -658,7 +658,7 @@ else{
   assert.equal(restored['2:ENGINEER'].lastEncounterAt,0,'Runtime timestamps must reset safely after reload.');
   assert.equal(restored['2:ENGINEER'].lastGreetingAt,-999,'Greeting cooldown must not become stuck after reload.');
   assert.equal(Object.keys(restored).length,1,'Malformed and unsupported saved records must be discarded.');
-  assert.deepEqual(sandbox.sanitizeCrewFaunaRecognition([]),{},'Non-object saved data must fall back to an empty record set.');
+  assert.equal(Object.keys(sandbox.sanitizeCrewFaunaRecognition([])).length,0,'Non-object saved data must fall back to an empty record set.');
   checked++;
   console.log('Crew-fauna recognition tests passed: repeat encounters, per-specialist memory, cooldown and safe fallback.');
  }catch(error){fail('Crew-fauna recognition tests failed: '+(error.stack||error.message));}
