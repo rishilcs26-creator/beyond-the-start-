@@ -239,6 +239,7 @@ else {
     assert.equal(hidden.planetData.floraEncountered.length, 0);
 
     const distant = makeFloraSandbox({ plantX: 22, plantZ: 18 });
+    assert.equal(distant.awayTeam[0].model.visible, false, 'The distant-player fixture must keep the ecologist out of observation range.');
     distant.updateFloraEncounterDiscovery(1);
     assert.equal(distant.planetData.floraEncountered.length, 0);
 
