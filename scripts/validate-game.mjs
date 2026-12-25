@@ -226,7 +226,7 @@ else {
     return sandbox;
   };
   try {
-    const nearby = makeFloraSandbox();
+    const nearby = makeFloraSandbox({ crew: [{ role: 'XENOECOLOGIST', model: { visible: true, position: { x: 2, z: 1 } } }] });
     nearby.updateFloraEncounterDiscovery(1);
     nearby.updateFloraEncounterDiscovery(2);
     nearby.updateFloraEncounterDiscovery(3);
