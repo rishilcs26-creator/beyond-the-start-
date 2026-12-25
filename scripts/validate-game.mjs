@@ -33,6 +33,12 @@ if (!html.includes("intro.classList.add('is-dismissed')") || !html.includes("htm
 if (!html.includes("z-index:13;display:none;") || !html.includes("petHud.style.display='flex'")) fail('The companion HUD must stay hidden behind first-companion selection and appear after launch.');
 if (!html.includes('max-height:calc(100dvh - env(safe-area-inset-top)') || !html.includes('overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y')) fail('The companion selection modal must fit and scroll within mobile safe areas.');
 if (!html.includes('.introbox #start{position:sticky;bottom:0;z-index:1')) fail('The companion launch action must remain reachable at the bottom of a scrolling modal.');
+const clockDeclaration = html.indexOf('const clock=new THREE.Clock()');
+const visibilityListener = html.indexOf("document.addEventListener('visibilitychange'");
+const visibilityClockRead = html.indexOf('clock.oldTime=performance.now()', visibilityListener);
+if (clockDeclaration < 0 || visibilityListener < 0 || visibilityClockRead < 0 || clockDeclaration > visibilityClockRead) fail('The animation clock must be initialized before visibility lifecycle callbacks can access it.');
+if (!html.includes('let lastFrameTime=0,lastCollisionCheck=0,lastHintCheck=0,lastWildlifeSave=0,renderPerfWindow=0,renderPerfFrames=0;')) fail('Frame lifecycle counters must be initialized before early graphics and visibility callbacks.');
+
 
 
 let checked = 0, modules = 0;
