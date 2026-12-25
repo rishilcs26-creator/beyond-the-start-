@@ -201,4 +201,60 @@ else {
   }
 }
 
+
+const floraDiscoveryStart = html.indexOf('let floraEncounterCheckAt=0;');
+const floraDiscoveryEnd = html.indexOf('const planetWorldDefaults', floraDiscoveryStart);
+if (floraDiscoveryStart < 0 || floraDiscoveryEnd < 0) fail('Flora encounter discovery routine could not be isolated for tests.');
+else {
+  const floraDiscoverySource = html.slice(floraDiscoveryStart, floraDiscoveryEnd) + ';globalThis.updateFloraEncounterDiscovery = updateFloraEncounterDiscovery;';
+  const makeFloraSandbox = ({ visible = true, plantX = 2, plantZ = 1, playerX = 0, playerZ = 0, crew = [], area = 'PLANET SURFACE' } = {}) => {
+    const memories = [];
+    const sandbox = {
+      currentArea: area,
+      planetData: { floraEncountered: [], floraEncounterRecords: [] },
+      alienPlants: [{ species: 1, group: { visible, position: { x: plantX, z: plantZ } } }],
+      playerAvatar: { position: { x: playerX, z: playerZ } },
+      awayTeam: crew,
+      planetDayCycle: { phase: .5, cycles: 2 },
+      surfaceCenter: { x: 0, z: 0 },
+      floraSpeciesNames: ['Lumen Fern','Crystal Spire','Mireleaf','Skyseed Bloom'],
+      rememberCrew: (...args) => memories.push(args),
+      updateUI: () => { sandbox.saveCalls = (sandbox.saveCalls || 0) + 1; }
+    };
+    runInNewContext(floraDiscoverySource, sandbox, { timeout: 1000 });
+    sandbox.memories = memories;
+    return sandbox;
+  };
+  try {
+    const nearby = makeFloraSandbox();
+    nearby.updateFloraEncounterDiscovery(1);
+    nearby.updateFloraEncounterDiscovery(2);
+    nearby.updateFloraEncounterDiscovery(3);
+    assert.deepEqual(Array.from(nearby.planetData.floraEncountered), [1]);
+    assert.equal(nearby.planetData.floraEncounterRecords.length, 1);
+    assert.equal(nearby.memories.length, 1);
+    assert.equal(nearby.saveCalls, 1);
+
+    const hidden = makeFloraSandbox({ visible: false });
+    hidden.updateFloraEncounterDiscovery(1);
+    assert.equal(hidden.planetData.floraEncountered.length, 0);
+
+    const distant = makeFloraSandbox({ plantX: 22, plantZ: 18 });
+    distant.updateFloraEncounterDiscovery(1);
+    assert.equal(distant.planetData.floraEncountered.length, 0);
+
+    const crewNear = makeFloraSandbox({ playerX: 22, playerZ: 18, crew: [{ model: { visible: true, position: { x: 2, z: 1 } } }] });
+    crewNear.updateFloraEncounterDiscovery(1);
+    assert.deepEqual(Array.from(crewNear.planetData.floraEncountered), [1]);
+
+    const aboard = makeFloraSandbox({ area: 'CREW CORRIDOR' });
+    aboard.updateFloraEncounterDiscovery(1);
+    assert.equal(aboard.planetData.floraEncountered.length, 0);
+    checked++;
+    console.log('Flora encounter discovery tests passed: proximity, deduplication, hidden habitat, crew observation and area gating.');
+  } catch (error) {
+    fail('Flora encounter discovery tests failed: ' + error.message);
+  }
+}
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
