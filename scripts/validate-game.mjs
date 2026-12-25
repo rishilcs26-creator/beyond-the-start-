@@ -686,6 +686,30 @@ if(!html.includes('animal.approachResponseUntil=elapsed+linger')||!html.includes
 if(!html.includes("animal.stateUntil=animal.approachResponseUntil>elapsed?animal.approachResponseUntil:elapsed+.7"))fail('Wildlife alert state must honour the temperament-specific pause.');
 if(html.indexOf('function getFaunaApproachRadius(')>html.indexOf('function animate(frameNow='))fail('Temperament helper must stay outside the per-frame animation function.');
 
+const forageLearningStart=html.indexOf('function getFaunaForageLearningBonus(');
+const forageLearningEnd=html.indexOf('function findFaunaForageTarget(',forageLearningStart);
+if(forageLearningStart<0||forageLearningEnd<0)fail('Culturally learned forage helper could not be isolated.');
+else{
+ const forageTargetEnd=html.indexOf('function getForageSignalFollowDuration(',forageLearningEnd);
+ const source=html.slice(forageLearningStart,forageTargetEnd)+';globalThis.getFaunaForageLearningBonus=getFaunaForageLearningBonus;globalThis.findFaunaForageTarget=findFaunaForageTarget;';
+ try{
+  const sandbox={THREE:{MathUtils:{clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}}};runInNewContext(source,sandbox,{timeout:1000});
+  const bonus=sandbox.getFaunaForageLearningBonus,target=sandbox.findFaunaForageTarget;
+  assert.equal(bonus(2,-1,.9),0,'Unlearned fauna must retain baseline forage scoring.');
+  assert.ok(bonus(2,2,.7)>0,'Cultural knowledge should favour a learned forage species.');
+  assert.equal(bonus(1,2,.7),0,'Learned forage preference must not favour a different species.');
+  assert.equal(bonus(2,2,9),1.1,'Cultural forage preference must remain capped.');
+  assert.equal(bonus(2,2,NaN),0,'Malformed cultural knowledge must safely fall back to baseline.');
+  assert.equal(bonus(2,-4,-1),0,'Invalid learned species and negative knowledge must not create a preference.');
+  const plants=[{species:0,group:{visible:true,position:{x:1,z:0}},vitality:.9,soilNutrient:.5},{species:1,group:{visible:true,position:{x:1.5,z:0}},vitality:.9,soilNutrient:.5}];
+  assert.equal(target(plants,0,0,[.5,.5],-1,0,10,-1,0),0,'Novices should keep the existing nearest-equivalent forage choice.');
+  assert.equal(target(plants,0,0,[.5,.5],-1,0,10,1,1),1,'Experienced fauna should favour a learned species when nearby options are otherwise comparable.');
+  checked++;
+  console.log('Culturally learned forage tests passed: novice baseline, matching species preference, mismatch, bounds and malformed values.');
+ }catch(error){fail('Culturally learned forage tests failed: '+(error.stack||error.message));}
+}
+if(!html.includes('animal.learnedForageIndex??-1,animal.culturalKnowledge||0')||!html.includes('if(Number.isInteger(forage.species))animal.learnedForageIndex=forage.species'))fail('Live grazing must record the food species and apply cultural forage knowledge.');
+
 const learnedSignalStart=html.indexOf('function getFaunaLearnedSignalProfile(');
 const learnedSignalEnd=html.indexOf('function animate(frameNow=',learnedSignalStart);
 if(learnedSignalStart<0||learnedSignalEnd<0)fail('Learned fauna signal helper could not be isolated.');
