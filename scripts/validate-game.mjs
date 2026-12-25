@@ -75,13 +75,20 @@ else {
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: NaN }] } } } }), /planetary wildlife habitat archive is malformed/i);
-    assert.equal(validate({ planetData: { floraEncountered: [0, 3], floraEncounterRecords: [{ speciesIndex: 3, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 1.2, z: -2.4 }] } }), '');
+    const fullFloraTimeline = Array.from({ length: 8 }, (_, speciesIndex) => ({ speciesIndex, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 1.2, z: -2.4 }));
+    assert.equal(validate({ planetData: { floraEncountered: [0,1,2,3,4,5,6,7], floraEncounterRecords: fullFloraTimeline } }), '');
     assert.match(validate({ planetData: { floraEncountered: [1, 1] } }), /flora encounter record is malformed/i);
-    assert.match(validate({ planetData: { floraEncountered: [4] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncountered: [8] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 8, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
     assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 0, firstSeenAt: 'bad-date', localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
-    assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } } }), /planetary flora encounter timeline is malformed/i);
+    assert.equal(validate({ planetData: { floraRecords: [{ vitality: .8, moisture: .6 }] } }), '');
+    assert.equal(validate({ planetData: { floraRecords: [{ x: 12, z: -14, vitality: .8, moisture: .6 }] } }), '');
+    assert.match(validate({ planetData: { floraRecords: [{ x: 101, z: 0 }] } }), /flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { floraRecords: [{ x: 0, z: '2' }] } }), /flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { floraRecords: [{ x: 0, z: -101 }] } } }), /planetary flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } }), /planetary flora encounter timeline is malformed/i);
     checked++;
-    console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
+    console.log('Portable campaign validation tests passed: expanded eight-species flora archive and legacy/new position records.');
   } catch (error) {
     fail('Portable campaign validation tests failed: ' + error.message);
   }
