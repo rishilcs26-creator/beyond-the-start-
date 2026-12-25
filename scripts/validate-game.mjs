@@ -415,4 +415,43 @@ else {
   } catch (error) { fail('Performance diagnostics tests failed: ' + error.message); }
 }
 
+const faunaFactoryStart = html.indexOf('function addPlanetaryFauna(spec){');
+const faunaFactoryEnd = html.indexOf("addPlanetaryFauna({index:3", faunaFactoryStart);
+if (faunaFactoryStart < 0 || faunaFactoryEnd < 0) fail('Native fauna model factory could not be isolated for tests.');
+else {
+  const faunaSource = html.slice(faunaFactoryStart, faunaFactoryEnd) + ';globalThis.addPlanetaryFauna=addPlanetaryFauna;';
+  class MockGroup {
+    constructor() { this.children=[]; this.position={x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}}; this.scale={setScalar(value){this.value=value;}}; }
+    add(child) { this.children.push(child); }
+  }
+  const Geometry = class { constructor(...args) { this.args=args; } };
+  const Material = class { constructor(options={}) { Object.assign(this,options); } };
+  const faunaSandbox = {
+    THREE: { Group: MockGroup, SphereGeometry:Geometry, ConeGeometry:Geometry, CylinderGeometry:Geometry, PlaneGeometry:Geometry, CapsuleGeometry:Geometry, IcosahedronGeometry:Geometry, MeshStandardMaterial:Material, MeshBasicMaterial:Material, DoubleSide:2 },
+    mat: (color,roughness,metalness)=>({color,roughness,metalness}),
+    prop: (group,geometry,material,x,y,z,scale=[1,1,1])=>{const mesh={geometry,material,position:{x,y,z},rotation:{x:0,y:0,z:0},scale:{x:scale[0],y:scale[1],z:scale[2]}};group.children.push(mesh);return mesh;},
+    surfaceCenter:{x:0,z:0}, planetSurface:{add(){}}, wildlifeActors:[]
+  };
+  try {
+    runInNewContext(faunaSource, faunaSandbox, { timeout: 1000 });
+    const common={shell:0x667788,glow:0xaabbcc,bodyGeometry:{},bodyScale:[1,1,1],headRadius:.15,tailGeometry:{},offsetX:1,offsetZ:2,phase:1,boldness:.5,curiosity:.7,temperament:'gentle',peerAffinity:.6,routine:.5,graze:.5,rest:.5,pollination:.5,forage:[.5,.5,.5,.5],hunger:.4,thirst:.4,shelter:.5,scan:.1,social:'test'};
+    const cases=[
+      {index:6,kind:'aetherstag',name:'Aether Stag',legs:4,crystals:4,wings:0},
+      {index:7,kind:'cinderling',name:'Cinderling',legs:4,crystals:5,wings:0},
+      {index:8,kind:'vespermoth',name:'Vesper Moth',legs:2,crystals:2,wings:2}
+    ];
+    for (const spec of cases) {
+      const actor=faunaSandbox.addPlanetaryFauna({...common,...spec});
+      assert.equal(actor.speciesIndex,spec.index);
+      assert.equal(actor.lifeName,spec.name);
+      assert.equal(actor.legs.length,spec.legs);
+      assert.equal(actor.crystals.length,spec.crystals);
+      assert.equal(actor.wings.length,spec.wings);
+      assert.ok(Number.isFinite(actor.spawnX)&&Number.isFinite(actor.spawnZ));
+    }
+    checked++;
+    console.log('Native fauna model-construction tests passed: Aether Stag, Cinderling and Vesper Moth anatomy and actor registration.');
+  } catch (error) { fail('Native fauna model-construction tests failed: ' + error.message); }
+}
+
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
