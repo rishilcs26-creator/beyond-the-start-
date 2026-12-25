@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','function buildPlanetFloraLayout','function applyPlanetFloraLayout','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -75,13 +75,20 @@ else {
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 101, z: 0, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: 0 }, { speciesIndex: 3, x: 1, z: 1, homeX: 0, homeZ: 0 }] } }), /wildlife habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { wildlifeHabitatRecords: [{ speciesIndex: 3, x: 0, z: 0, homeX: 0, homeZ: NaN }] } } } }), /planetary wildlife habitat archive is malformed/i);
-    assert.equal(validate({ planetData: { floraEncountered: [0, 3], floraEncounterRecords: [{ speciesIndex: 3, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 1.2, z: -2.4 }] } }), '');
+    const fullFloraTimeline = Array.from({ length: 8 }, (_, speciesIndex) => ({ speciesIndex, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 1.2, z: -2.4 }));
+    assert.equal(validate({ planetData: { floraEncountered: [0,1,2,3,4,5,6,7], floraEncounterRecords: fullFloraTimeline } }), '');
     assert.match(validate({ planetData: { floraEncountered: [1, 1] } }), /flora encounter record is malformed/i);
-    assert.match(validate({ planetData: { floraEncountered: [4] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncountered: [8] } }), /flora encounter record is malformed/i);
+    assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 8, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
     assert.match(validate({ planetData: { floraEncounterRecords: [{ speciesIndex: 0, firstSeenAt: 'bad-date', localDay: 1, localHour: 7, x: 0, z: 0 }] } }), /flora encounter timeline is malformed/i);
+    assert.equal(validate({ planetData: { floraRecords: [{ vitality: .8, moisture: .6 }] } }), '');
+    assert.equal(validate({ planetData: { floraRecords: [{ x: 12, z: -14, vitality: .8, moisture: .6 }] } }), '');
+    assert.match(validate({ planetData: { floraRecords: [{ x: 101, z: 0 }] } }), /flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { floraRecords: [{ x: 0, z: '2' }] } }), /flora habitat archive is malformed/i);
+    assert.match(validate({ planetData: { worldProfiles: { 0: { floraRecords: [{ x: 0, z: -101 }] } } } }), /planetary flora habitat archive is malformed/i);
     assert.match(validate({ planetData: { worldProfiles: { 0: { floraEncounterRecords: [{ speciesIndex: 2, firstSeenAt: new Date().toISOString(), localDay: 1, localHour: 25, x: 0, z: 0 }] } } } }), /planetary flora encounter timeline is malformed/i);
     checked++;
-    console.log('Portable campaign validation tests passed: 10 valid/invalid cases.');
+    console.log('Portable campaign validation tests passed: expanded eight-species flora archive and legacy/new position records.');
   } catch (error) {
     fail('Portable campaign validation tests failed: ' + error.message);
   }
@@ -483,7 +490,7 @@ else {
     assert.ok(html.includes('plantLeafMats[(species+j)%plantLeafMats.length]'));
     assert.ok(html.includes('foragePreference:[[.92,.35,.55,.28,.82,.2,.65]'));
     checked++;
-    console.log('Native flora catalog tests passed: seven named species with distinct seed-pod silhouettes.');
+    console.log('Native flora catalog tests passed: eight named species with distinct seed-pod silhouettes.');
   } catch (error) { fail('Native flora catalog tests failed: ' + error.message); }
 }
 
@@ -512,6 +519,32 @@ else {
     checked++;
     console.log('Rare Resonance Orchid tests passed: signal unlock, native-biome gating and ordinary-flora preservation.');
   } catch (error) { fail('Rare flora visibility tests failed: ' + error.message); }
+}
+
+const floraLayoutStart = html.indexOf('function buildPlanetFloraLayout(');
+const floraLayoutEnd = html.indexOf('function applyPlanetFloraLayout', floraLayoutStart);
+if (floraLayoutStart < 0 || floraLayoutEnd < 0) fail('Planet-specific flora layout helper could not be isolated for tests.');
+else {
+  const layoutSandbox = {};
+  try {
+    const helper = html.slice(floraLayoutStart, floraLayoutEnd) + ';globalThis.buildPlanetFloraLayout=buildPlanetFloraLayout;';
+    runInNewContext(helper, layoutSandbox, { timeout: 1000 });
+    const actors = [{ spawnX:-2, spawnZ:-4, rare:false },{ spawnX:3, spawnZ:-6, rare:false },{ spawnX:-5, spawnZ:-23, rare:true }];
+    const first = layoutSandbox.buildPlanetFloraLayout(actors, 12, null);
+    const repeat = layoutSandbox.buildPlanetFloraLayout(actors, 12, null);
+    const otherWorld = layoutSandbox.buildPlanetFloraLayout(actors, 13, null);
+    assert.deepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(repeat)));
+    assert.notDeepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(otherWorld)));
+    assert.equal(first[2].x, -5);
+    assert.equal(first[2].z, -23);
+    const saved = first.map(point=>({x:point.x,z:point.z}));
+    assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, saved))), JSON.parse(JSON.stringify(saved)));
+    const movedRare = saved.map((point,index)=>index===2?{x:30,z:30}:point);
+    assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, movedRare)[2])), { x:-5, z:-23 });
+    assert.ok(first.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.z)&&Math.abs(point.x)<=100&&Math.abs(point.z)<=100));
+    checked++;
+    console.log('Planet-specific flora layout tests passed: deterministic per-world scatter, distinct worlds, rare anchor and saved-layout restoration.');
+  } catch (error) { fail('Planet-specific flora layout tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
