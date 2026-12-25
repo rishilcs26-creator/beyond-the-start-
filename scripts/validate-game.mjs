@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','function buildPlanetFloraLayout','function applyPlanetFloraLayout','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
   'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -512,6 +512,29 @@ else {
     checked++;
     console.log('Rare Resonance Orchid tests passed: signal unlock, native-biome gating and ordinary-flora preservation.');
   } catch (error) { fail('Rare flora visibility tests failed: ' + error.message); }
+}
+
+const floraLayoutStart = html.indexOf('function buildPlanetFloraLayout(');
+const floraLayoutEnd = html.indexOf('function applyPlanetFloraLayout', floraLayoutStart);
+if (floraLayoutStart < 0 || floraLayoutEnd < 0) fail('Planet-specific flora layout helper could not be isolated for tests.');
+else {
+  const layoutSandbox = {};
+  try {
+    const helper = html.slice(floraLayoutStart, floraLayoutEnd) + ';globalThis.buildPlanetFloraLayout=buildPlanetFloraLayout;';
+    runInNewContext(helper, layoutSandbox, { timeout: 1000 });
+    const actors = [{ spawnX:-2, spawnZ:-4, rare:false },{ spawnX:3, spawnZ:-6, rare:false },{ spawnX:-5, spawnZ:-23, rare:true }];
+    const first = layoutSandbox.buildPlanetFloraLayout(actors, 12, null);
+    const repeat = layoutSandbox.buildPlanetFloraLayout(actors, 12, null);
+    const otherWorld = layoutSandbox.buildPlanetFloraLayout(actors, 13, null);
+    assert.deepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(repeat)));
+    assert.notDeepEqual(JSON.parse(JSON.stringify(first)), JSON.parse(JSON.stringify(otherWorld)));
+    assert.deepEqual(first[2], { x:-5, z:-23 });
+    const saved = first.map(point=>({x:point.x,z:point.z}));
+    assert.deepEqual(JSON.parse(JSON.stringify(layoutSandbox.buildPlanetFloraLayout(actors, 4, saved))), JSON.parse(JSON.stringify(saved)));
+    assert.ok(first.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.z)&&Math.abs(point.x)<=100&&Math.abs(point.z)<=100));
+    checked++;
+    console.log('Planet-specific flora layout tests passed: deterministic per-world scatter, distinct worlds, rare anchor and saved-layout restoration.');
+  } catch (error) { fail('Planet-specific flora layout tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
