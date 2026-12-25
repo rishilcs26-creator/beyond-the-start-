@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function getFaunaGaitActivityMultiplier','function getFaunaDailyRoutineWeights','function findFaunaForageTarget','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -459,6 +459,36 @@ else {
     console.log('Fauna circadian routine tests passed: diurnal, nocturnal, crepuscular and bounded malformed-input handling.');
   } catch (error) {
     fail('Fauna circadian routine tests failed: ' + (error.stack || error.message));
+  }
+}
+
+
+
+const forageStart = html.indexOf('function findFaunaForageTarget(');
+const forageEnd = html.indexOf('const planetNightFactor', forageStart);
+if (forageStart < 0 || forageEnd < 0) fail('Fauna forage-target helper could not be isolated for tests.');
+else {
+  const forageSource = html.slice(forageStart, forageEnd) + ';globalThis.findFaunaForageTarget=findFaunaForageTarget;';
+  const forageSandbox = {};
+  try {
+    runInNewContext(forageSource, forageSandbox, { timeout: 1000 });
+    const choose = forageSandbox.findFaunaForageTarget;
+    const plants = [
+      { group: { visible: true, position: { x: 1, z: 0 } }, vitality: .92, soilNutrient: .6, species: 0 },
+      { group: { visible: true, position: { x: 2, z: 0 } }, vitality: .84, soilNutrient: .7, species: 1 },
+      { group: { visible: false, position: { x: .5, z: 0 } }, vitality: 1, soilNutrient: 1, species: 0 },
+      { group: { visible: true, position: { x: 3, z: 0 } }, vitality: .2, soilNutrient: .9, species: 0 }
+    ];
+    assert.equal(choose(plants, 0, 0, [1, .9], 0, 20, 10), 1, 'A recently grazed patch should be avoided when another viable patch exists.');
+    assert.equal(choose([plants[0]], 0, 0, [1], 0, 20, 10), -1, 'A sole patch should be allowed to recover rather than immediately grazed again.');
+    assert.equal(choose([plants[0]], 0, 0, [1], 0, 20, 20), 0, 'A recovered patch should become available after its cooldown.');
+    assert.equal(choose(plants, 0, 0, [1], -1, 0, 10), 0, 'Hidden and depleted plants must not be selected.');
+    assert.equal(choose([], 0, 0, [1], -1, 0, 10), -1, 'An empty flora population must be safe.');
+    assert.equal(choose(plants, NaN, 0, [1], -1, 0, 10), -1, 'Invalid actor coordinates must not produce a target.');
+    checked++;
+    console.log('Fauna forage recovery tests passed: patch rotation, cooldown expiry, hidden/depleted rejection and malformed-input safety.');
+  } catch (error) {
+    fail('Fauna forage recovery tests failed: ' + (error.stack || error.message));
   }
 }
 
