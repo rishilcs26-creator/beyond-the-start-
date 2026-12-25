@@ -315,7 +315,7 @@ else {
     assert.deepEqual(JSON.parse(JSON.stringify(records)), [{ speciesIndex: 3, x: 3.25, z: 4.5, homeX: 1, homeZ: 2 }]);
     actors[0].group.position.x = 90; actors[0].group.position.z = 91; actors[0].homeX = 80; actors[0].homeZ = 81; actors[0].state = 'flee';
     const restored = habitatSandbox.restoreWildlifeHabitatRecords(actors, records, center, 4);
-    const duplicateRestoreCount = habitatSandbox.restoreWildlifeHabitatRecords(actors, records.concat([{ speciesIndex: 3, x: 30, z: 30, homeX: 30, homeZ: 30 }]), center);
+    const duplicateRestoreCount = habitatSandbox.restoreWildlifeHabitatRecords(actors, records.concat([{ speciesIndex: 3, x: 30, z: 30, homeX: 30, homeZ: 30 }]), center, 4);
     assert.equal(duplicateRestoreCount, 1);
     assert.equal(restored, 1);
     assert.equal(actors[0].group.position.x, 13.25); assert.equal(actors[0].group.position.z, 24.5);
