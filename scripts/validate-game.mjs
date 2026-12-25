@@ -14,7 +14,7 @@ if (!/<html[\s>]/i.test(html) || !/<\/html>\s*$/.test(html)) fail('index.html do
 const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOverlay','journalOverlay','atlasOverlay','dialogueOverlay'];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
-  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
+  'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function getNativeFaunaCallProfile','function findVisibleNocturnalPollinationTarget','function getFaunaDailyActivityMultiplier','function availableFieldWaypoints','updateFloraEncounterDiscovery','floraSpeciesNames','Crystalback','Prismwing','Mirebell',
   'function landOnSelectedWorld','function updateUI','function animate',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
@@ -374,6 +374,31 @@ else {
     console.log('Nocturnal pollinator tests passed: hidden-target rejection, deterministic reselection, biome visibility changes and empty-habitat safety.');
   } catch (error) {
     fail('Nocturnal pollinator tests failed: ' + (error.stack || error.message));
+  }
+}
+
+
+const activityStart = html.indexOf('function getFaunaDailyActivityMultiplier(');
+const activityEnd = html.indexOf('const planetNightFactor', activityStart);
+if (activityStart < 0 || activityEnd < 0) fail('Fauna daily-activity helper could not be isolated for tests.');
+else {
+  const activitySource = html.slice(activityStart, activityEnd) + ';globalThis.getFaunaDailyActivityMultiplier=getFaunaDailyActivityMultiplier;';
+  const activitySandbox = {};
+  try {
+    runInNewContext(activitySource, activitySandbox, { timeout: 1000 });
+    const activity = activitySandbox.getFaunaDailyActivityMultiplier;
+    assert.equal(activity('diurnal', 0, 0), 1);
+    assert.ok(activity('diurnal', 1, 0) < activity('diurnal', 0, 0), 'Diurnal movement should soften at night.');
+    assert.equal(activity('nocturnal', 0, 0), .42);
+    assert.equal(activity('nocturnal', 1, 0), 1, 'Nocturnal activity should peak at night.');
+    assert.equal(activity('crepuscular', 0, 1), 1, 'Crepuscular activity should peak at twilight.');
+    assert.ok(activity('crepuscular', 0, 0) < activity('crepuscular', 0, 1));
+    assert.equal(activity('unknown', 0, 0), .8, 'Unclassified fauna should use a stable neutral fallback.');
+    assert.equal(activity('nocturnal', NaN, Infinity), .42, 'Invalid clock inputs should safely fall back to daytime.');
+    checked++;
+    console.log('Fauna daily-rhythm tests passed: diurnal, nocturnal, crepuscular, neutral fallback and invalid clock inputs.');
+  } catch (error) {
+    fail('Fauna daily-rhythm tests failed: ' + (error.stack || error.message));
   }
 }
 
