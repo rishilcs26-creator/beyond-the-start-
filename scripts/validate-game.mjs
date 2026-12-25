@@ -226,13 +226,19 @@ else {
     return sandbox;
   };
   try {
-    const nearby = makeFloraSandbox({ crew: [{ role: 'XENOECOLOGIST', model: { visible: true, position: { x: 2, z: 1 } } }] });
+    const nearby = makeFloraSandbox({ crew: [{ role: 'XENOECOLOGIST', model: { visible: false, position: { x: 30, z: 30 } } }] });
     nearby.updateFloraEncounterDiscovery(1);
     nearby.updateFloraEncounterDiscovery(2);
     nearby.updateFloraEncounterDiscovery(3);
     assert.deepEqual(Array.from(nearby.planetData.floraEncountered), [1]);
     assert.equal(nearby.planetData.floraEncounterRecords.length, 1);
     assert.equal(nearby.saveCalls, 1);
+
+    const noCrew = makeFloraSandbox();
+    noCrew.updateFloraEncounterDiscovery(1);
+    assert.deepEqual(Array.from(noCrew.planetData.floraEncountered), [1]);
+    assert.equal(noCrew.memories.length, 0);
+    assert.equal(noCrew.saveCalls, 1);
 
     const hidden = makeFloraSandbox({ visible: false });
     hidden.updateFloraEncounterDiscovery(1);
