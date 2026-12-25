@@ -253,7 +253,7 @@ else {
     checked++;
     console.log('Flora encounter discovery tests passed: proximity, deduplication, hidden habitat, crew observation and area gating.');
   } catch (error) {
-    fail('Flora encounter discovery tests failed: ' + error.message);
+    fail('Flora encounter discovery tests failed: ' + (error.stack || error.message));
   }
 }
 
