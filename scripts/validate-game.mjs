@@ -15,7 +15,7 @@ const requiredIds = ['intro','settingsOverlay','joystick','lookZone','travelOver
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) fail('Required interface element is missing: #' + id);
 const requiredFeatures = [
   'window.__auroraStartGame','function applyWorldBiome','function drawExpeditionAtlas','function isSpeciesEncountered','function addPlanetaryFauna','function isSpeciesNativeToBiome','function isFloraNativeToBiome','function captureWildlifeHabitatRecords','function restoreWildlifeHabitatRecords','function buildPlanetWildlifeLayout','function buildPlanetFloraLayout','function applyPlanetFloraLayout','updateFloraEncounterDiscovery','floraSpeciesNames','Sunveil Bloom','Emberroot','Glacial Lantern','Resonance Orchid','function updateRareFloraVisibility','rareFloraSeen','Crystalback','Prismwing','Mirebell','Aether Stag','Cinderling','Vesper Moth',
-  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function availableFieldWaypoints','auroraPerformancePanel',
+  'function landOnSelectedWorld','function updateUI','function animate','function formatPerformanceReadout','function updatePerformanceDiagnostics','function getNativeFaunaCallProfile','function getWildlifeCircadianActivity','function availableFieldWaypoints','auroraPerformancePanel',
   'function exportPortableCampaign','function importPortableCampaign',
   'function applyTouchControlPreferences','webglcontextlost'
 ];
@@ -552,6 +552,29 @@ else {
     checked++;
     console.log('Planet-specific flora layout tests passed: deterministic per-world scatter, distinct worlds, rare anchor and saved-layout restoration.');
   } catch (error) { fail('Planet-specific flora layout tests failed: ' + error.message); }
+}
+
+const circadianStart = html.indexOf('const wildlifeCircadianProfiles=');
+const circadianEnd = html.indexOf('const nativeSpeciesBiomes=', circadianStart);
+if (circadianStart < 0 || circadianEnd < 0) fail('Wildlife circadian profiles could not be isolated for tests.');
+else {
+  const circadianSandbox = {};
+  try {
+    const source = html.slice(circadianStart, circadianEnd) + ';globalThis.getWildlifeCircadianActivity=getWildlifeCircadianActivity;';
+    runInNewContext(source, circadianSandbox, { timeout: 1000 });
+    const day = circadianSandbox.getWildlifeCircadianActivity(6, .25);
+    const night = circadianSandbox.getWildlifeCircadianActivity(8, .75);
+    const twilight = circadianSandbox.getWildlifeCircadianActivity(7, 0);
+    const duskGrazer = circadianSandbox.getWildlifeCircadianActivity(5, 0);
+    assert.ok(day > .95);
+    assert.ok(night > .95);
+    assert.ok(twilight > .95);
+    assert.ok(duskGrazer > .95);
+    assert.ok(circadianSandbox.getWildlifeCircadianActivity(8, .25) < .4);
+    assert.ok(circadianSandbox.getWildlifeCircadianActivity(6, .75) < .4);
+    checked++;
+    console.log('Wildlife circadian rhythm tests passed: diurnal, nocturnal and crepuscular activity windows.');
+  } catch (error) { fail('Wildlife circadian rhythm tests failed: ' + error.message); }
 }
 
 if (!process.exitCode) console.log('AURORA source validation passed: ' + checked + ' inline script/import-map blocks checked; required interface and core-system markers present.');
