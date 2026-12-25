@@ -549,9 +549,22 @@ function sanitizeFieldWaypoint(value){
  if(!id||!name)return null;
  return {id,name,x:Number(value.x.toFixed(2)),z:Number(value.z.toFixed(2)),worldIndex};
 }
+function sanitizeEncounterTimeline(records,maxSpecies,maxEntries){
+ if(!Array.isArray(records))return [];
+ const clean=[],seen=new Set();
+ for(const record of records){
+  if(!record||typeof record!=='object'||Array.isArray(record)||!Number.isInteger(record.speciesIndex)||record.speciesIndex<0||record.speciesIndex>maxSpecies||seen.has(record.speciesIndex))continue;
+  const timestamp=typeof record.firstSeenAt==='string'?Date.parse(record.firstSeenAt):NaN;
+  const localDay=record.localDay,localHour=record.localHour,x=record.x,z=record.z;
+  if(!Number.isFinite(timestamp)||!Number.isInteger(localDay)||localDay<1||localDay>1000000||!Number.isInteger(localHour)||localHour<0||localHour>23||typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>10000||typeof z!=='number'||!Number.isFinite(z)||Math.abs(z)>10000)continue;
+  seen.add(record.speciesIndex);clean.push({speciesIndex:record.speciesIndex,firstSeenAt:new Date(timestamp).toISOString(),localDay,localHour,x:Number(x.toFixed(1)),z:Number(z.toFixed(1))});
+  if(clean.length>=maxEntries)break;
+ }
+ return clean;
+}
 function sanitizePlanetWildlifeProfile(profile){
  if(!profile||typeof profile!=='object'||Array.isArray(profile))return {};
- return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity),fieldWaypoint:sanitizeFieldWaypoint(profile.fieldWaypoint)};
+ return {...profile,wildlifeMemories:sanitizeWildlifeMemories(profile.wildlifeMemories),faunaCrewFamiliarity:sanitizeCrewFaunaRecognition(profile.faunaCrewFamiliarity),fieldWaypoint:sanitizeFieldWaypoint(profile.fieldWaypoint),speciesEncounterRecords:sanitizeEncounterTimeline(profile.speciesEncounterRecords,31,16),floraEncounterRecords:sanitizeEncounterTimeline(profile.floraEncounterRecords,3,4)};
 }
 // BUILD 184 • Canonical, bounded planet-profile indexing across save, restore and travel.
 // BUILD 185 • Validate travel destinations before any profile snapshot or runtime mutation.
