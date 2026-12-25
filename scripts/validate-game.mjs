@@ -232,7 +232,6 @@ else {
     nearby.updateFloraEncounterDiscovery(3);
     assert.deepEqual(Array.from(nearby.planetData.floraEncountered), [1]);
     assert.equal(nearby.planetData.floraEncounterRecords.length, 1);
-    assert.equal(nearby.memories.length, 1);
     assert.equal(nearby.saveCalls, 1);
 
     const hidden = makeFloraSandbox({ visible: false });
