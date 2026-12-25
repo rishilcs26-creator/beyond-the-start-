@@ -89,7 +89,7 @@ The following systems are present in the current development line; see the linke
 
 - **PR #173** — native flora interaction/companion habitat gating. It remains open on its feature branch; its base/ancestry must be reviewed before any merge.
 - **PR #187** — Build 164. The source validator passed on the corrected run, and the PR was squash-merged into its feature base branch (`stability/bulk-160-native-flora-interaction-gating`), not into `main`.
-- **Build 165** is being rebased onto the validated Build 164 feature-branch merge so the two changes can be reviewed as a clean stack. Its replacement PR and CI result must be checked before merge.
+- **PR #190** — Build 165, rebased onto the validated Build 164 feature-branch merge. Its GitHub Actions source-validation run is in progress; verify the final result before merge.
 - Do not merge either PR until the latest Actions run is green and the branch ancestry is reviewed. No claim is made here that browser, speech, visual, or physical iPhone tests have passed.
 - These are development build numbers, not a count of finished or released game builds. `main` remains the stable release branch; GitHub feature branches/PRs are used for development.
 
